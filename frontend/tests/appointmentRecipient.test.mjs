@@ -1,3 +1,4 @@
+import { bindApiSession } from '../src/api/authenticatedFetch.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createAppointmentRecipientApi} from '../src/api/appointmentRecipientApi.js'
@@ -69,11 +70,12 @@ test('recipient API: create forwards pet identity but never caller snapshot labe
   const {setActiveSalonForRequests}=await import('../src/api/salonApiContext.js')
   setActiveSalonForRequests(1)
   const previous=globalThis.fetch;let body
+  const releaseAuth = bindApiSession(async () => 'test-session-token')
   globalThis.fetch=async(path,options)=>{body=JSON.parse(options.body);return new Response(JSON.stringify({data:saved}),{status:201})}
   try {
     await createAppointment({clientId:2,employeeId:4,serviceIds:[1],startsAt:'2030-01-09T09:00:00Z',recipientType:'pet',petId:3,pet_name:'Injected'})
     assert.equal(body.pet_id,3);assert.equal(body.recipient_type,'pet');assert.equal(body.pet_name,undefined)
-  } finally {globalThis.fetch=previous}
+  } finally {releaseAuth();globalThis.fetch=previous}
 })
 test('recipient API: salon change during options body read rejects stale data',async()=>{
   const {createSalonApiContext}=await import('../src/api/salonApiContext.js')

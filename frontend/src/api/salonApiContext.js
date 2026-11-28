@@ -1,5 +1,6 @@
+import { authenticatedFetch } from './authenticatedFetch.js'
 export function createSalonApiContext({
-  fetchImpl = (...args) => globalThis.fetch(...args),
+  fetchImpl = authenticatedFetch,
 } = {}) {
   let selectedSalonId = null
   let generation = 0

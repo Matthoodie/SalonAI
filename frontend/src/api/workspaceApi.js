@@ -1,7 +1,8 @@
+import { authenticatedFetch } from './authenticatedFetch.js'
 export async function fetchAvailableWorkspaces({
   signal,
 } = {}) {
-  const response = await fetch(
+  const response = await authenticatedFetch(
     '/api/auth/workspaces',
     {
       signal,

@@ -1,3 +1,4 @@
+import { bindApiSession } from '../src/api/authenticatedFetch.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { serviceIds, appointmentItems, serviceSummary, draftItems, sumItems, employeeSupportsServices, canChangeAppointmentServices, sameServiceSelection } from '../src/api/appointmentItemsView.js'
@@ -205,6 +206,7 @@ test('multi API: changing salon while reading mutation body rejects response', a
 test('multi API: create sends service_ids and never submits preview totals', async () => {
   const original = globalThis.fetch
   setActiveSalonForRequests(10)
+  const releaseAuth = bindApiSession(async () => 'test-session-token')
   globalThis.fetch = async (path, options) => {
     const body = JSON.parse(options.body)
     assert.equal(path, '/api/appointments')
@@ -213,9 +215,9 @@ test('multi API: create sends service_ids and never submits preview totals', asy
     assert.equal(body.duration_minutes, undefined)
     assert.equal(body.price_cents, undefined)
     assert.equal(options.headers.get('X-Salon-Id'), '10')
-    return { ok: true, status: 201, text: async () => JSON.stringify({ data: row() }) }
+    return new Response(JSON.stringify({ data: row() }), { status: 201 })
   }
   try {
     await createAppointment({ clientId: 8, employeeId: 7, serviceIds: [1, 2], startsAt: row().starts_at, price_cents: 1, duration_minutes: 1 })
-  } finally { globalThis.fetch = original; setActiveSalonForRequests(null) }
+  } finally { releaseAuth(); globalThis.fetch = original; setActiveSalonForRequests(null) }
 })

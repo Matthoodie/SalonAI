@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authenticatedFetch.js'
 import { salonFetch } from './salonApiContext'
 
 const invitationMessages = {
@@ -100,7 +101,7 @@ export async function revokeInvitation(invitationId) {
 export async function acceptInvitation(token) {
   // Prihvaćanje pripada prijavljenom korisniku,
   // ne trenutačno odabranom salonu.
-  const response = await fetch('/api/invitations/accept', {
+  const response = await authenticatedFetch('/api/invitations/accept', {
     method: 'POST',
     cache: 'no-store',
     credentials: 'same-origin',

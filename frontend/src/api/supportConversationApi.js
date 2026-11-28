@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authenticatedFetch.js'
 import {supportCategories,supportPages,supportClientError} from './supportApi.js'
 export const supportStatuses=Object.freeze(['open','pending','resolved','closed'])
 export function conversationId(value){
@@ -31,7 +32,7 @@ function parseTicket(row,detail=false){
   return result
  }catch{invalid()}
 }
-export function createSupportConversationApi(request=(...args)=>globalThis.fetch(...args)){
+export function createSupportConversationApi(request=authenticatedFetch){
  async function call(path,options={}){
   const response=await request(path,{...options,credentials:'same-origin',cache:'no-store',redirect:'error'})
   let body;try{body=await response.json()}catch{invalid()}

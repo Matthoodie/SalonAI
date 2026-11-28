@@ -1,3 +1,4 @@
+import { authenticatedFetch } from './authenticatedFetch.js'
 const validId = value => ['string','number'].includes(typeof value) && /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value))
 export const supportClientError = code => Object.assign(new Error('Support request failed.'), {code})
 export const supportCategories = ['help','bug','idea']
@@ -35,7 +36,7 @@ function ticket(row,detail=false) {
   }
   return result
 }
-export function createSupportApi(request=(...args)=>globalThis.fetch(...args)) {
+export function createSupportApi(request=authenticatedFetch) {
   async function call(suffix,options={}) {
     const response=await request('/api/support/tickets'+suffix,{...options,credentials:'same-origin',cache:'no-store',redirect:'error'})
     let body

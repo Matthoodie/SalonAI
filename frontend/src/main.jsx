@@ -8,10 +8,12 @@ import {
   Show,
   SignIn,
   useUser,
+  useAuth,
 } from '@clerk/react-router'
 
 import './index.css'
 import App from './App.jsx'
+import ApiSession from './components/Auth/ApiSession.jsx'
 
 const clerkPublishableKey =
   import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
@@ -24,8 +26,9 @@ if (!clerkPublishableKey) {
 
 function SignedInSalonApp() {
   const { isLoaded, user } = useUser()
+  const auth = useAuth()
 
-  if (!isLoaded) {
+  if (!isLoaded || !auth.isLoaded) {
     return (
       <p role="status">
         <span lang="hr">Učitavanje korisničkog računa…</span> / <span lang="en">Loading your account…</span>
@@ -33,11 +36,15 @@ function SignedInSalonApp() {
     )
   }
 
-  if (!user) {
+  if (!user || !auth.isSignedIn || !auth.sessionId || auth.userId !== user.id) {
     return null
   }
 
-  return <App key={user.id} />
+  return (
+    <ApiSession key={`${user.id}:${auth.sessionId}`} getToken={auth.getToken}>
+      <App key={user.id} />
+    </ApiSession>
+  )
 }
 
 function SalonAIAuthGate() {

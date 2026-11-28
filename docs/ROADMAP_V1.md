@@ -359,3 +359,15 @@ ostaju u ranije dogovorenom redoslijedu.
 - 49 novih izoliranih testova; s konfiguracijom/runtimeom ukupno 136.
 - Render baza nije migrirana ovim paketom. Slijede konfiguracija Web Servicea,
   kontrolirani pre-deploy, frontend povezivanje i staging prihvat.
+
+### I1 — frontend Clerk token integration (PRIPREMLJENO, 2026-11-27)
+
+- Polazni commit d22b0c3. Korisnik potvrdio staging health OK i 43/43 migracije.
+- Staging login otvara aplikaciju, ali /api/auth/workspaces vraća 401.
+- Ispravak: aktivni Clerk session token u Authorization za sve frontend API pozive.
+- Učitavanje aplikacije čeka povezivanje sesije; odjava/promjena sesije odbacuje stare zahtjeve.
+- Backend Bearer provjera, allowlist i salonska izolacija ostaju uključeni.
+- Lokalno: 396 frontend testova prolazi, 25 novih transport testova; React StrictMode provjera i Vite build uspješni.
+- Stvarni staging prihvat nakon ručne objave frontenda još NIJE potvrđen.
+- Nema nove migracije, promjene ovisnosti, DNS-a ili automatskog slanja obavijesti.
+- Slijedi nastavak I1 staging prihvata prema HOSTING_I1_FRONTEND_AUTH.md.
