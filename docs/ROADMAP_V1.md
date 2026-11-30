@@ -1,9 +1,10 @@
 # ZRIHTAN — roadmap do javne V1
 
-Ažurirano: 25. studenoga 2026.
-Potvrđena polazna verzija: development abf6707.
-Aktualni paket: I1 — kontrolirane staging migracije (PRIPREMLJENO).
-S3D-B3 spremljen kao 0d76fad; korisnik potvrdio primitak obavijesti u Gmailu. I1 započet.
+Ažurirano: 30. studenoga 2026.
+Potvrđena polazna verzija: development bf937ae.
+Aktualni paket: L1 — lokalni HR/EN landing pregled (PRIPREMLJENO).
+I1 tehnički staging prihvat potvrđen; zapis HOSTING_I1_ACCEPTANCE.md, commit bf937ae.
+Niže povijesne I1 bilješke opisuju stanje pri izradi pojedinih paketa; novi prihvat ima prednost.
 Statusi: ZAVRŠENO = korisnički potvrđeno; PRIPREMLJENO = paket čeka prihvat;
 PLAN = još nije implementirano. Ranija povijest ostaje u ROADMAP_HISTORY_20261118.md.
 
@@ -45,7 +46,7 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
   Predloženo: zrihtan.com javna stranica,
   app.zrihtan.com aplikacija, staging.zrihtan.com zaštićeni test, podrška pod /help.
   zrihtan.hr, zrihtan.eu i zrihtan.com.hr planirane kasnije kao preusmjeravanja; kupnja nije potvrđena.
-  Druga domena nije nužna za landing; DNS i hosting još nisu povezani kroz projekt.
+  Druga domena nije nužna za landing; staging.zrihtan.com povezan je s Render frontend servisom.
   Postojeći URL forwarding ima nepoznato odredište; provjeriti prije spajanja hostinga.
 - E-mail servis: Resend; notify.zrihtan.com verificirana, zaseban test dostave potvrđen.
 - Hosting: Render, projekt ZRIHTAN / Staging. Naplatni servis, cijene pretplate i rokovi čuvanja još nisu odabrani.
@@ -146,14 +147,14 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 
 ## 5. Domena, staging i javne stranice
 
-### I1 — infrastruktura za razvoj integracija (U TIJEKU)
+### I1 — infrastruktura za razvoj integracija (TEHNIČKI STAGING PRIHVAT ZAVRŠEN)
 - Kupnja zrihtan.com potvrđena; slijede provjera 2FA/oporavka, ovlaštenja, DNS i hosting.
 - HTTPS, zaštićeni staging bez indeksiranja, posebna baza i odvojene tajne.
 - Odabir API rasporeda /api ili api poddomene, CORS, dopuštene Clerk adrese/povratne rute.
 - Privremeni i produkcijski resursi ne dijele bazu, tokene ili stvarna plaćanja.
 - Dogovor tko upravlja računima pružatelja i kako se osigurava pristup/oporavak.
 
-### L1 — landing HR/EN (PLAN)
+### L1 — landing HR/EN (LOKALNI PREGLED PRIPREMLJEN)
 - zrihtan.com: opis, stvarne funkcije, frizerski/barber i grooming scenariji, demo,
   prikaz aplikacije, FAQ, kontakt i footer dokumenata.
 - Dok je kreiranje kontrolirano: Zatraži pristup / demo, uz Prijavu za postojeće korisnike.
@@ -371,3 +372,27 @@ ostaju u ranije dogovorenom redoslijedu.
 - Stvarni staging prihvat nakon ručne objave frontenda još NIJE potvrđen.
 - Nema nove migracije, promjene ovisnosti, DNS-a ili automatskog slanja obavijesti.
 - Slijedi nastavak I1 staging prihvata prema HOSTING_I1_FRONTEND_AUTH.md.
+
+
+
+### L1 — lokalni pregled, 30. studenoga 2026. (PRIPREMLJENO)
+
+- Polazni commit bf937ae; I1 tehnički prihvat zabilježen u HOSTING_I1_ACCEPTANCE.md.
+- info@zrihtan.com prosljeđuje na korisnikov Gmail; potvrđen primitak testa iz druge adrese u Inbox.
+- landing/ je zaseban statički projekt bez npm ovisnosti, baze i pristupa aplikacijskom API-ju.
+- HR/EN početna, popis članaka, tri urednička nacrta u oba jezika i 404 stranica.
+- Postojeći ZRIHTAN logotip; ilustrativni raspored s jasno označenim demo podacima.
+- Kontakt je mailto upit, bez obrasca, automatskog slanja ili potvrde rezervacije demonstracije.
+- Lokalni pregled na 127.0.0.1:4174; noindex; nije javna objava.
+- Detalji i kriteriji: LANDING_L1_PREVIEW.md. Korisnički vizualni prihvat još nije potvrđen.
+- Za javni L1 ostaju konačni prikazi proizvoda, SEO canonical/hreflang/sitemap/OG slika,
+  hosting konfiguracija i stvarna mjerenja. L2 donosi podatke pružatelja i dokumente.
+- I1 nepotvrđene operativne stavke (drugi račun, 2FA/oporavak) ostaju vidljive u prihvatu.
+- Slijed L1 → L2 → W0–W3 → M1/M2 → R1/R2 → pilot → B0–B2 ostaje nepromijenjen.
+
+
+### L1 — usklađivanje logotipa (30. 11. 2026.)
+
+- Paket zamjenjuje bijelu pozadinu starog znaka korisnikovim izvornim transparentnim PNG-om u aplikaciji, faviconu i landingu. Vizualna potvrda i objava slijede zasebno.
+- Detalji: `docs/BRAND_LOGO_POLISH.md`.
+- Evidentirano za sljedeću UI doradu: položaj i razmaci gumba podrške te obrub/kontrast odabira datoteke u wizardu i ostalim mjestima uvoza; provjeriti obje teme, HR/EN i mobilni prikaz. Nije promijenjen redoslijed glavnih faza roadmapa.
