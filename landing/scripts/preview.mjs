@@ -17,7 +17,7 @@ export async function createServer(base=root){
    let stat;try{stat=await fs.stat(target);}catch{}
    if(stat?.isDirectory()){if(!decoded.endsWith('/')){res.writeHead(308,{Location:decoded+'/'});return res.end();}target=path.join(target,'index.html');}
    let data;let status=200;try{data=await fs.readFile(target);}catch{target=path.join(base,'404.html');data=await fs.readFile(target);status=404;}
-   const type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.txt':'text/plain; charset=utf-8'}[path.extname(target)]||'application/octet-stream';
+   const type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8'}[path.extname(target)]||'application/octet-stream';
    res.writeHead(status,{'Content-Type':type});res.end(req.method==='HEAD'?undefined:data);
   }catch{res.writeHead(500);res.end('Preview error');}
  });

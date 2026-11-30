@@ -3,6 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {home,articleIndex,articlePage,articlePath,notFound} from '../src/render.mjs';
 import {articles,copy} from '../src/content.mjs';
+import {sitemap} from '../src/seo.mjs';
 export const root=fileURLToPath(new URL('../',import.meta.url));
 export async function build(destination=path.join(root,'dist')){
  await fs.mkdir(destination,{recursive:true});
@@ -14,6 +15,7 @@ export async function build(destination=path.join(root,'dist')){
  for(const file of ['site.css','site.js','zrihtan-mark.png'])await fs.copyFile(path.join(root,'public',file),path.join(destination,'assets',file));
  await fs.writeFile(path.join(destination,'robots.txt'),'User-agent: *\nDisallow: /\n');
  await fs.writeFile(path.join(destination,'_headers'),'/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n');
+ await fs.writeFile(path.join(destination,'sitemap.xml'),sitemap());
  return pages;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(`BUILD PASS: ${(await build()).length} HTML pages. LOCAL PREVIEW / NOINDEX. No network, database or email.`);

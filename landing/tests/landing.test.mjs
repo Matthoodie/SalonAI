@@ -11,7 +11,7 @@ import {home,articlePage,articlePath,mailto,escape} from '../src/render.mjs';
 for(const lang of ['hr','en']){
  test(`${lang}: language, unique main heading and preview notice`,()=>{const html=home(lang);assert.ok(html.includes(`<html lang="${lang}">`));assert.equal((html.match(/<h1>/g)||[]).length,1);assert.ok(html.includes(copy[lang].draft));assert.ok(html.includes('noindex,nofollow'));});
  test(`${lang}: demo opens email with correctly encoded subject and body`,()=>{const url=new URL(mailto(lang));assert.equal(url.pathname,'info@zrihtan.com');assert.equal(url.searchParams.get('subject'),copy[lang].subject);assert.equal(url.searchParams.get('body'),copy[lang].body);assert.ok(url.searchParams.get('body').includes('\n'));});
- test(`${lang}: no live API, analytics, storage, payment or staging links`,()=>{const html=home(lang);assert.doesNotMatch(html,/https?:\/\/|<form|<iframe|localStorage|staging\.zrihtan|sk_test_|pk_test_/);assert.ok(html.includes(copy[lang].note));});
+ test(`${lang}: no live API, analytics, storage, payment or staging links`,()=>{const html=home(lang);assert.doesNotMatch(html,/<form|<iframe|localStorage|staging\.zrihtan|sk_test_|pk_test_|<(?:script|img)[^>]+src="https?:/);assert.ok(html.includes(copy[lang].note));});
  test(`${lang}: every article has translated body and matching alternate`,()=>{for(const a of articles){const html=articlePage(lang,a);assert.equal((html.match(/<h1>/g)||[]).length,1);assert.ok(html.includes(a.title[lang]));assert.ok(html.includes(articlePath(a,lang==='hr'?'en':'hr')));assert.equal(a.sections[lang].length,5);assert.ok(a.sections[lang].every(([h,p])=>h.length>5&&p.length>80));}});
 }
 test('HTML escaping protects text attributes',()=>assert.equal(escape('<a x="&\'>'), '&lt;a x=&quot;&amp;&#39;&gt;'));
@@ -32,6 +32,7 @@ test('local HTTP preview serves routes and rejects invalid methods/paths',async(
  assert.equal((await request('/en')).status,308);assert.equal((await request('/missing')).status,404);
  assert.equal((await request('/','POST')).status,405);assert.equal((await request('/%2e%2e/package.json')).status,400);assert.equal((await request('/.env')).status,400);assert.equal((await request('/%zz')).status,400);
  const head=await request('/','HEAD');assert.equal(head.status,200);assert.equal(head.body,'');
+ const xml=await request('/sitemap.xml');assert.equal(xml.status,200);assert.match(xml.headers['content-type'],/application\/xml/);assert.match(xml.body,/<urlset/);
  const css=await request('/assets/site.css');assert.match(css.headers['content-type'],/text\/css/);
  }finally{await new Promise(r=>server.close(r));await fs.rm(dir,{recursive:true,force:true});}
 });

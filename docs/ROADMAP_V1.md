@@ -396,3 +396,12 @@ ostaju u ranije dogovorenom redoslijedu.
 - Paket zamjenjuje bijelu pozadinu starog znaka korisnikovim izvornim transparentnim PNG-om u aplikaciji, faviconu i landingu. Vizualna potvrda i objava slijede zasebno.
 - Detalji: `docs/BRAND_LOGO_POLISH.md`.
 - Evidentirano za sljedeću UI doradu: položaj i razmaci gumba podrške te obrub/kontrast odabira datoteke u wizardu i ostalim mjestima uvoza; provjeriti obje teme, HR/EN i mobilni prikaz. Nije promijenjen redoslijed glavnih faza roadmapa.
+
+
+### L1 — metapodaci i sitemap (30. 11. 2026.)
+
+- b3b51d1: lokalni landing i zajednički branding spremljeni; korisnik potvrđuje transparentni logo.
+- Dodana priprema canonical, HR/EN hreflang, Open Graph i XML sitemap za 10 sadržajnih ruta. 404 je isključen iz sitemap-a i canonical oznaka.
+- Preview i dalje koristi noindex/nofollow te robots Disallow: /. Nema deploya ni prijave sitemap-a tražilicama.
+- Preostalo prije javne objave: optimizirane izvedenice logotipa, završna vizualna/prodajna provjera sadržaja, L2 podaci pružatelja i dokumenti te zasebna aktivacija indeksiranja i hostinga.
+- Upute: docs/LANDING_L1_METADATA.md.
