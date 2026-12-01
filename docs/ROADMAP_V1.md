@@ -154,7 +154,7 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 - Privremeni i produkcijski resursi ne dijele bazu, tokene ili stvarna plaćanja.
 - Dogovor tko upravlja računima pružatelja i kako se osigurava pristup/oporavak.
 
-### L1 — landing HR/EN (LOKALNI PREGLED PRIPREMLJEN)
+### L1 — landing HR/EN (ONLINE PREVIEW TEHNIČKI PRIHVAĆEN; JAVNA OBJAVA PREOSTAJE)
 - zrihtan.com: opis, stvarne funkcije, frizerski/barber i grooming scenariji, demo,
   prikaz aplikacije, FAQ, kontakt i footer dokumenata.
 - Dok je kreiranje kontrolirano: Zatraži pristup / demo, uz Prijavu za postojeće korisnike.
@@ -162,7 +162,7 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 - Ne objavljivati izmišljene preporuke, cijene, broj korisnika ili neimplementirane funkcije.
 - Osnovni SEO, pristupačnost, mobilni prikaz, performanse i provjera kontaktnog obrasca.
 
-### L2 — pravni i korisnički dokumenti (PLAN)
+### L2 — pravni i korisnički dokumenti (U PRIPREMI; NIJE ZAVRŠENO)
 - Stvarni podaci pružatelja, kontakt i oznaka verzije/datuma primjene dokumenata.
 - Pravila privatnosti, uvjeti korištenja i DPA za salonske podatke.
 - Popis podizvršitelja, svrhe obrade, međunarodni prijenosi gdje postoje, rokovi čuvanja.
@@ -415,3 +415,19 @@ ostaju u ranije dogovorenom redoslijedu.
 - Nema nove ovisnosti projekta, migracija, DNS promjena, deploya niti uključivanja indeksiranja.
 - Detalji i izmjerene veličine: docs/LANDING_L1_ASSETS.md. Lokalna vizualna potvrda slijedi nakon instalacije.
 - Preostalo: završna provjera sadržaja i mobitela, L2 podaci/dokumenti te zasebna javna objava. Ranije bilješke o neoptimiziranim slikama opisuju prethodno stanje.
+
+
+### L1/L2 — aktualni status (1. 12. 2026.)
+
+- L1: 1ddc7fb optimizirani asseti; d8e432c dokumentira prihvat online pregleda.
+- Render build 18/18, 11 HTML stranica; HR/EN, kontakt, članci i mobilni prikaz potvrđeni.
+- GET početna/EN 200, nepostojeća putanja 404; sve s noindex/nofollow zaglavljem;
+  robots Disallow: /. Auto-Deploy Off. Detalji: LANDING_L1_ACCEPTANCE.md.
+- Ranije bilješke o nepotvrđenim L1 testovima/assetima opisuju prethodno stanje.
+- Glavna domena, konačna javna objava i aktivacija indeksiranja ostaju zasebni koraci.
+- L2: pripremljena interna evidencija odluka, inventura i specifikacija dokumenata;
+  docs/LEGAL_L2_PREPARATION.md i docs/legal/L2_*.md. Nema objave pravnih tekstova.
+- Pružatelj, B2B/B2C opseg, rokovi čuvanja i ugovorne provjere ostaju otvoreni.
+- L2 nije završen dok primjenjivi izlazni kriteriji nisu potvrđeni; B0 komercijalne
+  odluke dopunjuju dokumente prije naplate, a W/M promjene ažuriraju inventuru.
+- Slijed: L2 → W0/W1/W2/W3 → M1/M2 → R1/R2 → pilot → B0 → B1 → B2.
