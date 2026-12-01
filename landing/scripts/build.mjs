@@ -12,7 +12,7 @@ export async function build(destination=path.join(root,'dist')){
  for(const lang of ['hr','en']){await write(copy[lang].home,home(lang));await write(copy[lang].articles,articleIndex(lang));for(const a of articles)await write(articlePath(a,lang),articlePage(lang,a));}
  await write('/404.html',notFound());
  await fs.mkdir(path.join(destination,'assets'),{recursive:true});
- for(const file of ['site.css','site.js','zrihtan-mark.png'])await fs.copyFile(path.join(root,'public',file),path.join(destination,'assets',file));
+ for(const file of ['site.css','site.js','zrihtan-mark.png','zrihtan-favicon.png','zrihtan-share.png'])await fs.copyFile(path.join(root,'public',file),path.join(destination,'assets',file));
  await fs.writeFile(path.join(destination,'robots.txt'),'User-agent: *\nDisallow: /\n');
  await fs.writeFile(path.join(destination,'_headers'),'/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n');
  await fs.writeFile(path.join(destination,'sitemap.xml'),sitemap());

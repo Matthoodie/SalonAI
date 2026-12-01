@@ -405,3 +405,13 @@ ostaju u ranije dogovorenom redoslijedu.
 - Preview i dalje koristi noindex/nofollow te robots Disallow: /. Nema deploya ni prijave sitemap-a tražilicama.
 - Preostalo prije javne objave: optimizirane izvedenice logotipa, završna vizualna/prodajna provjera sadržaja, L2 podaci pružatelja i dokumenti te zasebna aktivacija indeksiranja i hostinga.
 - Upute: docs/LANDING_L1_METADATA.md.
+
+
+### L1 — optimizirane izvedenice logotipa (30. 11. 2026.)
+
+- Polazni commit 3082dec: metapodaci i sitemap spremljeni.
+- Paket priprema PNG znak 256 × 256 za aplikaciju i landing, favicon 64 × 64 te kvadratni znak za dijeljenje 512 × 512. Izvorni PNG čuva se u docs/brand/zrihtan-source.png i ne kopira u web build.
+- Dimenzije prikaza, oblik znaka, gradijent, prozirni kutovi i ljubičasta točka ostaju postojeći. Smanjene slike su izvedenice; nisu pikselno identične izvorniku zbog smanjenja rezolucije.
+- Nema nove ovisnosti projekta, migracija, DNS promjena, deploya niti uključivanja indeksiranja.
+- Detalji i izmjerene veličine: docs/LANDING_L1_ASSETS.md. Lokalna vizualna potvrda slijedi nakon instalacije.
+- Preostalo: završna provjera sadržaja i mobitela, L2 podaci/dokumenti te zasebna javna objava. Ranije bilješke o neoptimiziranim slikama opisuju prethodno stanje.

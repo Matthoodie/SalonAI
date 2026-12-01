@@ -17,8 +17,8 @@ export function seoMetadata(lang,route){
  `<link rel="alternate" hreflang="x-default" href="${xml(SITE_ORIGIN+pair.hr)}">`+
  `<meta property="og:url" content="${xml(url)}"><meta property="og:site_name" content="ZRIHTAN">`+
  `<meta property="og:locale:alternate" content="${lang==='hr'?'en_GB':'hr_HR'}">`+
- `<meta property="og:image" content="${SITE_ORIGIN}/assets/zrihtan-mark.png">`+
- `<meta property="og:image:width" content="1254"><meta property="og:image:height" content="1254">`+
+ `<meta property="og:image" content="${SITE_ORIGIN}/assets/zrihtan-share.png">`+
+ `<meta property="og:image:width" content="512"><meta property="og:image:height" content="512">`+
  `<meta property="og:image:alt" content="ZRIHTAN">`+
  `<meta name="twitter:card" content="summary">`;
 }

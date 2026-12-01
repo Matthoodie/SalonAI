@@ -31,7 +31,7 @@ test('page types and social metadata match the content and supplied logo',()=>{
  assert.match(home('hr'),/property="og:type" content="website"/);
  for(const lang of ['hr','en'])for(const a of articles){
   const html=articlePage(lang,a);assert.match(html,/property="og:type" content="article"/);
-  assert.match(html,/og:image" content="https:\/\/zrihtan.com\/assets\/zrihtan-mark.png/);
+  assert.match(html,/og:image" content="https:\/\/zrihtan.com\/assets\/zrihtan-share.png/);
   assert.match(html,/name="twitter:card" content="summary"/);
  }
 });
@@ -55,5 +55,34 @@ test('build writes sitemap but retains preview robots protections on every page'
    assert.match(html,/name="robots" content="noindex,nofollow"/);
    assert.equal((html.match(/rel="canonical"/g)||[]).length,route==='/404.html'?0:1);
   }
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('built social image dimensions agree with metadata and favicon is a separate small asset',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'zrihtan-brand-meta-'));
+ try{
+  await build(dir);
+  const html=await fs.readFile(path.join(dir,'index.html'),'utf8');
+  const imageURL=html.match(/property="og:image" content="([^"]+)"/)[1];
+  const bytes=await fs.readFile(path.join(dir,new URL(imageURL).pathname.slice(1)));
+  assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(bytes.readUInt32BE(16),Number(html.match(/property="og:image:width" content="(\d+)"/)[1]));
+  assert.equal(bytes.readUInt32BE(20),Number(html.match(/property="og:image:height" content="(\d+)"/)[1]));
+  const iconURL=html.match(/rel="icon"[^>]+href="([^"]+)"/)[1];
+  const icon=await fs.readFile(path.join(dir,new URL(iconURL,'http://localhost').pathname.slice(1)));
+  assert.equal(icon.readUInt32BE(16),64);assert.equal(icon.readUInt32BE(20),64);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+test('web build uses bounded PNG derivatives and does not ship the archival original',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'zrihtan-brand-size-'));
+ try{
+  await build(dir);
+  for(const [name,size,limit] of [['zrihtan-mark.png',256,100000],['zrihtan-favicon.png',64,12000],['zrihtan-share.png',512,300000]]){
+   const b=await fs.readFile(path.join(dir,'assets',name));
+   assert.equal(b.readUInt32BE(16),size);assert.equal(b.readUInt32BE(20),size);
+   assert.equal(b[25],6,'RGBA PNG required');assert.ok(b.length<limit,name+' size budget');
+  }
+  await assert.rejects(fs.access(path.join(dir,'docs/brand/zrihtan-source.png')));
+  assert.ok(!(await fs.readdir(path.join(dir,'assets'))).includes('zrihtan-source.png'));
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
