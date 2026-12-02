@@ -79,6 +79,7 @@ createRoot(
     <BrowserRouter>
       <ClerkProvider
         publishableKey={clerkPublishableKey}
+        telemetry={false}
       >
         <SalonAIAuthGate />
       </ClerkProvider>
