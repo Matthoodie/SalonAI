@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "mode": "internal-draft",
+  "documents": [
+    {
+      "id": "PROVIDER",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/PROVIDER.hr.md",
+      "sha256": "a2334462b934247093560a84194f2fe78758f8f13bc3dda6d33acdfdbcf66843",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "PROVIDER",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/PROVIDER.en.md",
+      "sha256": "4540e5352bf8dc82860de0434311809b96061d42257209584cbe11a23446aeb1",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "PRIVACY",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/PRIVACY.hr.md",
+      "sha256": "772ec321292cb02fcb3888e0b623d630dd197caeb4130c79aacd1d5e26bc284c",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "PRIVACY",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/PRIVACY.en.md",
+      "sha256": "dfee25bd00879f616a75f3c53eb93259763c1dacd3b5dbb48bedcc58ba276a59",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "DPA",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/DPA.hr.md",
+      "sha256": "b733f80129d11afddf819ad4369711d27f68f9b0aba0bca5a8bb68a58bf66372",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "DPA",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/DPA.en.md",
+      "sha256": "74c70d61f8dfcd1b5ce36ec79550c948bff423a69014f43ede91276bca861d1f",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "SUBPROCESSORS",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/SUBPROCESSORS.hr.md",
+      "sha256": "c27620dcb069efa0dac27d066ecb4956db1eb04bf0f7d6f8c4c7cd16699762db",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "SUBPROCESSORS",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/SUBPROCESSORS.en.md",
+      "sha256": "4d1f9807461e8b041685fac4c5a1490a8b153117cc08b518f953fc1b3ca13592",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "TERMS",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/TERMS.hr.md",
+      "sha256": "8ac9f8196d4073b70d7762be8963a4e51657343081882cc348c8a641ba1e0397",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "TERMS",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/TERMS.en.md",
+      "sha256": "c9c80a66b612a0540ba3444681a07fd11b1201afae986ed9200c7d61d5ee6b17",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "COOKIES",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/COOKIES.hr.md",
+      "sha256": "a62922bf489c87e1fec0554eecc48b72b99b58a1ee48f767041602c249092bfa",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "COOKIES",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/COOKIES.en.md",
+      "sha256": "5521a6df9ef1b89a04911e6bc3bc1bda7c73781d468008bedbfccbcd0a82edb7",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "SUBSCRIPTION",
+      "language": "hr",
+      "version": "0.1",
+      "path": "docs/legal/drafts/SUBSCRIPTION.hr.md",
+      "sha256": "6c25a72a79a9807db01f52f622dbc9d9469d937b688bcb4a2957c22b1c9a78ee",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "SUBSCRIPTION",
+      "language": "en",
+      "version": "0.1",
+      "path": "docs/legal/drafts/SUBSCRIPTION.en.md",
+      "sha256": "80adc6c7f8d1ec15f50a7a87c95dbe4f0d5dbc72c3018dda77234bf4656f9c32",
+      "status": "draft",
+      "effectiveAt": null,
+      "reviewStatus": "pending"
+    }
+  ]
+}
