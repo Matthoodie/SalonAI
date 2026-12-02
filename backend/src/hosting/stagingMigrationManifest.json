@@ -172,6 +172,10 @@
     {
       "file": "1795348800000_add-support-delivery-tracking.js",
       "sha256": "c31da66c1afc358424998d1fe8e4a8e00cea9d4d02a7bf812e1c9190bfaf3ca6"
+    },
+    {
+      "file": "1796256000000_create-legal-acceptance-ledger.js",
+      "sha256": "44c11581abdd9364268b09a453d3ebe4568c9bdcd3e3226d64521409c88b9bf5"
     }
   ]
 }
