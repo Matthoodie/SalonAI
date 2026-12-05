@@ -176,6 +176,10 @@
     {
       "file": "1796256000000_create-legal-acceptance-ledger.js",
       "sha256": "44c11581abdd9364268b09a453d3ebe4568c9bdcd3e3226d64521409c88b9bf5"
+    },
+    {
+      "file": "1796428800000_expand-legal-document-releases.js",
+      "sha256": "23300ead2caaf76b9a90f6b76305847f7f413bf223d36f42abbf219f757f1ed1"
     }
   ]
 }

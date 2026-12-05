@@ -4,8 +4,29 @@ import {useLanguage} from '../Language/LanguageProvider'
 import {legalDocumentApi} from '../../api/legalDocumentApi.js'
 import {legalText} from './legalText.js'
 import './LegalDocuments.css'
+
+export function LegalDocumentReader({document,language,api=legalDocumentApi,onBack}){
+ const t=legalText(language),heading=useRef(null)
+ const [content,setContent]=useState(null),[error,setError]=useState(false)
+ useEffect(()=>{
+  const controller=new AbortController();let active=true
+  setContent(null);setError(false);heading.current?.focus()
+  api.read(document,language,controller.signal).then(result=>{if(active)setContent(result)}).catch(()=>{if(active)setError(true)})
+  return()=>{active=false;controller.abort()}
+ },[document,language,api])
+ return <section className="legal-reader"><button type="button" onClick={onBack}>{t.back}</button><h3 ref={heading} tabIndex={-1}>{t.titles[document.id]}</h3>
+  {error?<p role="alert">{t.readError}</p>:!content?<p role="status">{t.loading}</p>:<>
+   <p>{t.publishedVersion} {content.version} · {language.toUpperCase()}</p>
+   <p>{t.effective}: <time dateTime={content.effective_at}>{new Date(content.effective_at).toLocaleString(language==='en'?'en-GB':'hr-HR')}</time></p>
+   {!content.is_current&&<p className="legal-notice">{t.historical}</p>}
+   <div className="legal-document-text">{content.content_text}</div>
+  </>}
+ </section>
+}
 export function LegalDocumentContent({language,salonId,owner,api=legalDocumentApi}){
  const t=legalText(language)
+ const [selected,setSelected]=useState(null);const opener=useRef(null),container=useRef(null)
+ useEffect(()=>{if(!selected&&opener.current){container.current?.querySelector(`[data-legal-id="${opener.current}"]`)?.focus();opener.current=null}},[selected])
  const [attempt,setAttempt]=useState(0)
  const [documents,setDocuments]=useState(null),[error,setError]=useState(false)
  const [receipts,setReceipts]=useState(null),[historyError,setHistoryError]=useState(false)
@@ -16,10 +37,12 @@ export function LegalDocumentContent({language,salonId,owner,api=legalDocumentAp
   if(owner&&salonId)api.receipts(salonId,controller.signal).then(result=>{if(active)setReceipts(result)}).catch(()=>{if(active)setHistoryError(true)})
   return()=>{active=false;controller.abort()}
  },[language,salonId,owner,attempt,api])
- return <div className="legal-content">
-  <p className="legal-notice">{t.notice}</p>
-  {error?<div role="alert"><p>{t.error}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button></div>:!documents?<p role="status">{t.loading}</p>:<ul className="legal-documents">{documents.map(d=><li key={d.id}><div><strong>{t.titles[d.id]}</strong><small>{t.version} {d.version}</small></div><span className="legal-badge">{t.draft}</span></li>)}</ul>}
+ return <div className="legal-content" ref={container}>
+  <p className="legal-notice">{documents?.some(d=>d.available)?t.readingNotice:t.notice}</p>
+  {selected?<LegalDocumentReader key={`${selected.id}:${selected.version}:${language}`} document={selected} language={language} api={api} onBack={()=>setSelected(null)}/>:<>
+  {error?<div role="alert"><p>{t.error}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button></div>:!documents?<p role="status">{t.loading}</p>:<ul className="legal-documents">{documents.map(d=><li key={d.id}><div><strong>{t.titles[d.id]}</strong><small>{d.available?t.publishedVersion:t.version} {d.version}</small></div><span className="legal-badge">{d.available?t.published:t.draft}</span>{d.available&&<button type="button" data-legal-id={d.id} aria-label={`${t.read}: ${t.titles[d.id]}`} onClick={()=>{opener.current=d.id;setSelected(d)}}>{t.read}</button>}</li>)}</ul>}
   {owner&&salonId&&<section className="legal-history"><h3>{t.history}</h3>{historyError?<div role="alert"><p>{t.historyError}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button></div>:receipts===null?<p role="status">{t.loading}</p>:receipts.length===0?<p>{t.empty}</p>:<><ul>{receipts.map((r,i)=><li key={i}>{t.titles[r.document_id]} — {r.version} ({r.language.toUpperCase()}) · <time dateTime={r.accepted_at}>{new Date(r.accepted_at).toLocaleString(language==='en'?'en-GB':'hr-HR')}</time></li>)}</ul><p>{t.limit}</p></>}</section>}
+ </>}
  </div>
 }
 function AccountDocuments({user,salon,role}){

@@ -1,5 +1,5 @@
 import express from 'express'
-const allowedErrors=new Set(['UNAUTHENTICATED','LEGAL_LANGUAGE_INVALID','LEGAL_QUERY_INVALID','LEGAL_CATALOG_UNAVAILABLE','LEGAL_ACCEPTANCE_DISABLED','LEGAL_ACCEPTANCE_FORBIDDEN','LEGAL_SALON_REQUIRED','LEGAL_ROUTE_NOT_FOUND'])
+const allowedErrors=new Set(['UNAUTHENTICATED','LEGAL_LANGUAGE_INVALID','LEGAL_QUERY_INVALID','LEGAL_CATALOG_UNAVAILABLE','LEGAL_ACCEPTANCE_DISABLED','LEGAL_ACCEPTANCE_FORBIDDEN','LEGAL_SALON_REQUIRED','LEGAL_ROUTE_NOT_FOUND','LEGAL_RELEASE_NOT_FOUND','LEGAL_RELEASE_ID_INVALID','LEGAL_RELEASE_INTEGRITY_FAILED'])
 export function legalNoStore(req,res,next){res.set('Cache-Control','private, no-store');res.set('Pragma','no-cache');res.vary('Authorization');next()}
 export function legalErrorHandler(error,req,res,next){
   if(res.headersSent)return next(error)
@@ -9,13 +9,17 @@ export function legalErrorHandler(error,req,res,next){
   if(status===401||status===403)return res.status(status).json({error:{code:status===401?'UNAUTHENTICATED':'LEGAL_ACCEPTANCE_FORBIDDEN'}})
   return res.status(500).json({error:{code:'LEGAL_REQUEST_FAILED'}})
 }
-export function createDocumentRouter({authenticate,resolveSalon,status,listOwn}){
+export function createDocumentRouter({authenticate,resolveSalon,status,listOwn,readDocument=async()=>{throw Object.assign(Error(),{code:'LEGAL_RELEASE_NOT_FOUND',statusCode:404})}}){
   if([authenticate,resolveSalon,status,listOwn].some(f=>typeof f!=='function'))throw Error('LEGAL_ROUTER_DEPENDENCIES_REQUIRED')
   const router=express.Router()
   router.use(legalNoStore,authenticate)
-  router.get('/documents',(req,res)=>{
+  router.get('/documents',async(req,res)=>{
     if(Object.keys(req.query).some(k=>k!=='language'))return res.status(400).json({error:{code:'LEGAL_QUERY_INVALID'}})
-    res.json(status(req.query.language??'hr'))
+    res.json(await status(req.query.language??'hr'))
+  })
+  router.get('/documents/:documentId/:version',async(req,res)=>{
+    if(Object.keys(req.query).some(k=>k!=='language'))return res.status(400).json({error:{code:'LEGAL_QUERY_INVALID'}})
+    res.json(await readDocument(req.params.documentId,req.params.version,req.query.language??'hr'))
   })
   router.get('/receipts',(req,res,next)=>{
     if(Object.keys(req.query).length)return res.status(400).json({error:{code:'LEGAL_QUERY_INVALID'}})
