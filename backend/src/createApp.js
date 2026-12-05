@@ -1,3 +1,5 @@
+import legalDocumentRoutes from './routes/legalDocumentRoutes.js'
+import {legalNoStore,legalErrorHandler} from './legal/documentRouter.js'
 import supportOperationsRoutes from './routes/supportOperationsRoutes.js'
 import supportTicketRoutes from './routes/supportTicketRoutes.js'
 import { supportNoStore, supportErrorHandler } from './middleware/supportErrorHandler.js'
@@ -31,6 +33,7 @@ export function createApp({
   privateRouteMiddleware = [],
   invitationRouter = invitationRoutes,
   onboardingRouter = salonOnboardingRoutes,
+  legalRouter = legalDocumentRoutes,
   supportRouter = supportTicketRoutes,
   supportOperationsRouter = supportOperationsRoutes,
 } = {}) {
@@ -39,6 +42,8 @@ export function createApp({
   // Support owns its 32 KiB parser and error sanitization; mount before the global parser.
   app.use('/api/support/operations', supportNoStore, ...authRouteMiddleware, supportOperationsRouter, supportErrorHandler)
   app.use('/api/support/tickets', supportNoStore, ...authRouteMiddleware, supportRouter, supportErrorHandler)
+
+  app.use('/api/legal', legalNoStore, ...authRouteMiddleware, legalRouter, legalErrorHandler)
 
   app.use(express.json())
 

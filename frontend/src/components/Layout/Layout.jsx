@@ -1,3 +1,4 @@
+import LegalDocuments from '../Legal/LegalDocuments.jsx'
 import SupportLauncher from '../Support/SupportLauncher.jsx'
 import Brand from '../Brand/Brand.jsx'
 import {useLanguage} from '../Language/LanguageProvider'
@@ -65,7 +66,7 @@ function LayoutContent({
       <Header currentUser={currentUser} role={role} workspaceControl={workspaceControl} />
 
       <div className="app-page-content">
-        <div className="support-toolbar"><SupportLauncher user={currentUser} salon={currentSalon} /></div>
+        <div className="support-toolbar"><LegalDocuments user={currentUser} salon={currentSalon} role={role} /><SupportLauncher user={currentUser} salon={currentSalon} /></div>
         {children}
       </div>
     </main>

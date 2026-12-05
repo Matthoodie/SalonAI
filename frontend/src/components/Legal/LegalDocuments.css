@@ -1,0 +1,15 @@
+.legal-launch{border:1px solid #c6b7ef;background:#fff;color:#5133ad;border-radius:12px;padding:12px 18px;font:inherit;font-weight:650;cursor:pointer;min-height:44px}
+.legal-launch:focus-visible,.legal-dialog button:focus-visible{outline:3px solid #9469ed;outline-offset:3px}
+.legal-dialog{--legal-bg:#fff;--legal-fg:#1c2333;--legal-muted:#526075;--legal-line:#d8dce5;--legal-soft:#f3eefc;--legal-accent:#53339d;box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--legal-line);border-radius:20px;background:var(--legal-bg);color:var(--legal-fg);overflow:auto}
+.legal-dialog[data-theme="dark"]{--legal-bg:#192437;--legal-fg:#f0f2f8;--legal-muted:#b8c5d9;--legal-line:#40516c;--legal-soft:#302d50;--legal-accent:#d1beff}
+.legal-dialog::backdrop{background:rgb(8 14 29 / 65%)}
+.legal-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px;border-bottom:1px solid var(--legal-line)}
+.legal-dialog h2{margin:0;font-size:1.35rem}.legal-dialog h3{font-size:1.1rem}
+.legal-dialog button{font:inherit;min-height:44px;padding:10px 14px;border:1px solid var(--legal-line);border-radius:10px;background:var(--legal-bg);color:var(--legal-fg);cursor:pointer}
+.legal-content{padding:22px}.legal-notice{margin:0 0 20px;line-height:1.6;color:var(--legal-muted)}
+.legal-documents{list-style:none;padding:0;margin:0;display:grid;gap:10px}.legal-documents li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px;border:1px solid var(--legal-line);border-radius:12px}
+.legal-documents small{display:block;color:var(--legal-muted);margin-top:5px}.legal-badge{font-size:.85rem;white-space:nowrap;background:var(--legal-soft);color:var(--legal-accent);padding:6px 9px;border-radius:20px}
+.legal-history{margin-top:24px;padding-top:12px;border-top:1px solid var(--legal-line);line-height:1.6;overflow-wrap:anywhere}
+.support-toolbar:has(.legal-launch){display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:12px}
+[data-theme="dark"] .legal-launch{background:#1d2b42;color:#cfbaff;border-color:#554675}
+@media(max-width:480px){.legal-dialog>header{align-items:flex-start;flex-wrap:wrap;padding:16px}.legal-content{padding:16px}.legal-documents li{align-items:flex-start;flex-direction:column;gap:10px}.legal-launch{width:auto}}
