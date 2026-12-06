@@ -1,3 +1,4 @@
+import {createExplicitAcceptanceService} from '../legal/explicitAcceptanceService.js'
 import {createReleaseReader} from '../legal/releaseService.js'
 import {readFileSync} from 'node:fs'
 import pool from '../database/pool.js'
@@ -13,4 +14,6 @@ const reader=createReleaseReader({db:pool,status})
 const service=createLegalAcceptanceService({dbPool:pool,catalog:{requireAcceptableDocument(){
   throw Object.assign(new Error('LEGAL_ACCEPTANCE_DISABLED'),{code:'LEGAL_ACCEPTANCE_DISABLED',statusCode:409})
 }}})
-export default createDocumentRouter({authenticate:requireAuthenticatedUser,resolveSalon:requireCurrentSalon,status:reader.documents,readDocument:reader.read,listOwn:service.listOwn})
+// Default off. Publication does not activate acceptance.
+const explicit=process.env.LEGAL_ACCEPTANCE_ENABLED==='true'?createExplicitAcceptanceService({dbPool:pool,enabled:true}):null
+export default createDocumentRouter({explicit,authenticate:requireAuthenticatedUser,resolveSalon:requireCurrentSalon,status:reader.documents,readDocument:reader.read,listOwn:service.listOwn})
