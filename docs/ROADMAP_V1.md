@@ -1,8 +1,10 @@
 # ZRIHTAN — roadmap do javne V1
 
-Ažurirano: 30. studenoga 2026.
-Potvrđena polazna verzija: development bf937ae.
-Aktualni paket: L1 — lokalni HR/EN landing pregled (PRIPREMLJENO).
+Ažurirano: 6. prosinca 2026.
+Potvrđena polazna verzija: development 79d536e.
+Aktualni paket: L2 - tehnicke provjere PASS; zavrsno spremanje rezultata. Sljedece: W0.
+I1 staging i L1 online preview prihvaćeni. L2 kod za izdanja i prihvat potvrđen na stagingu; prihvat je isključen.
+Aktualni sažetak L2 niže ima prednost pred povijesnim bilješkama; javna pravna/poslovna aktivacija nije odobrena.
 I1 tehnički staging prihvat potvrđen; zapis HOSTING_I1_ACCEPTANCE.md, commit bf937ae.
 Niže povijesne I1 bilješke opisuju stanje pri izradi pojedinih paketa; novi prihvat ima prednost.
 Statusi: ZAVRŠENO = korisnički potvrđeno; PRIPREMLJENO = paket čeka prihvat;
@@ -40,7 +42,9 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 
 ## 3. Odluke i otvorene stavke
 
-- Početni pružatelj usluge bit će drugi obrt; točan subjekt NIJE ODABRAN.
+- Planirani naziv pružatelja: Hoodie Media; prema zadnjoj potvrdi nije registriran. Plan: obrt u Hrvatskoj.
+  Puni registrirani naziv, identifikator i adresa čekaju potvrdu. Budući Matt Hoodie Media nije konačno određen.
+- Početni ugovorni opseg potvrđen je kao B2B, početno tržište Hrvatska.
 - Kasniji prelazak na novi obrt planira se kao zaseban pravni i operativni projekt.
 - zrihtan.com kupljena na Porkbunu 20.11.2026., rok 20.11.2027.; auto-renew, lock i privacy uključeni prema korisničkoj slici.
   Predloženo: zrihtan.com javna stranica,
@@ -162,7 +166,7 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 - Ne objavljivati izmišljene preporuke, cijene, broj korisnika ili neimplementirane funkcije.
 - Osnovni SEO, pristupačnost, mobilni prikaz, performanse i provjera kontaktnog obrasca.
 
-### L2 — pravni i korisnički dokumenti (U PRIPREMI; NIJE ZAVRŠENO)
+### L2 — pravni i korisnički dokumenti (TEHNIČKA ZAVRŠNA PROVJERA; AKTIVACIJA OTVORENA)
 - Stvarni podaci pružatelja, kontakt i oznaka verzije/datuma primjene dokumenata.
 - Pravila privatnosti, uvjeti korištenja i DPA za salonske podatke.
 - Popis podizvršitelja, svrhe obrade, međunarodni prijenosi gdje postoje, rokovi čuvanja.
@@ -174,6 +178,23 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 - Brisanje korisničkog računa nije automatsko brisanje cijelog salona; zaštititi
   posljednjeg vlasnika, prijenos ovlasti, poslovnu evidenciju i obveze čuvanja.
 - Tekstovi odgovaraju stvarnoj implementaciji i prolaze stručnu provjeru prije objave.
+
+### L2 — aktualni tehnički status, 6. 12. 2026.
+
+- 14 internih nacrta / 7 HR–EN parova; nacrti nisu objavljeni pravni dokumenti.
+- Evidencija prihvata, odobrena izdanja, čitač i izričit prihvat implementirani.
+- Staging backend 79d536e54ebdf1785284466fafd3228c1c2d6f86 potvrđen izlazom Shella;
+  45/45 migracija, pending 0, acceptance_enabled=false, izlazni kod 0.
+- Korisnik potvrdio 1607/1607 backend i 444/444 frontend testova te lokalne/staging provjere.
+- Završni paket dodaje povezane HTTP/PostgreSQL testove i offline provjeru nacrta/manifesta;
+  korisnik potvrdio 1630/1630 backend i 128/128 ciljanih testova te offline PASS. Nema nove migracije ni promjene runtime koda.
+- Završna evidencija: docs/legal/L2_TECHNICAL_REVIEW.md.
+- Nakon uspješne završne provjere i spremanja rezultata slijedi W0 tehnička priprema.
+  Ne uvodi se dodatna L2 razvojna kategorija.
+- Otvoreno prije stvarnih ugovora/pilota: registrirani pružatelj, konačan sadržaj i stručni
+  pregled, rokovi čuvanja i operativni postupci, provjera podizvršitelja te izričita objava/aktivacija.
+- W/M integracije moraju dopuniti inventuru obrade kada budu stvarno implementirane;
+  billing sadržaj dovršava se u B0–B2. Nema automatskog otvaranja javnog pristupa ili naplate.
 
 ## 6. WhatsApp i dogovoreni AI
 
