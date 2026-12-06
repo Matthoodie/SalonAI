@@ -1,3 +1,4 @@
+import { createWhatsAppWebhook } from './whatsapp/webhook.js'
 import legalDocumentRoutes from './routes/legalDocumentRoutes.js'
 import {legalNoStore,legalErrorHandler} from './legal/documentRouter.js'
 import supportOperationsRoutes from './routes/supportOperationsRoutes.js'
@@ -38,6 +39,8 @@ export function createApp({
   supportOperationsRouter = supportOperationsRoutes,
 } = {}) {
   const app = express()
+
+  app.use(createWhatsAppWebhook())
 
   // Support owns its 32 KiB parser and error sanitization; mount before the global parser.
   app.use('/api/support/operations', supportNoStore, ...authRouteMiddleware, supportOperationsRouter, supportErrorHandler)

@@ -35,6 +35,8 @@ try {
   const { default: businessApp } = await import('./app.js')
   const app = express()
   app.disable('x-powered-by')
+  const { createWhatsAppWebhook } = await import('./whatsapp/webhook.js')
+  app.use(createWhatsAppWebhook())
   app.use(createStagingBoundary({
     env: process.env, getAuth, health,
     authenticate: clerkMiddleware({
