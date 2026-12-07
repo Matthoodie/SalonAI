@@ -1,11 +1,12 @@
 import express from 'express'
+import { persistWhatsAppEnvelope } from './inboxRuntime.js'
 import { TextDecoder } from 'node:util'
 import { readWhatsAppConfiguration, WEBHOOK_PATH } from './configuration.js'
 import { equalToken, verifySignature, inspectEnvelope } from './verification.js'
 
 // Exact-path middleware: must precede JSON parsing and the staging Clerk gate.
-// W1.1 deliberately has NO successful POST acknowledgement: durable inbox is W1.2.
-export function createWhatsAppWebhook({ env = process.env } = {}) {
+// Success is acknowledged only after durable transaction commit.
+export function createWhatsAppWebhook({ env = process.env, persist = persistWhatsAppEnvelope } = {}) {
   const config = readWhatsAppConfiguration(env)
   const parseRaw = express.raw({ type: () => true, limit: 128 * 1024, inflate: false })
   const deny = (res, status, code) => res.status(status).json({ error: { code } })
@@ -36,7 +37,7 @@ export function createWhatsAppWebhook({ env = process.env } = {}) {
     for (let i = 0; i < req.rawHeaders.length; i += 2) if (req.rawHeaders[i].toLowerCase() === 'x-hub-signature-256') signatureCount++
     const signature = req.headers['x-hub-signature-256']
     if (signatureCount !== 1 || typeof signature !== 'string' || !/^sha256=[a-fA-F0-9]{64}$/.test(signature)) return deny(res, 401, 'WHATSAPP_SIGNATURE_INVALID')
-    parseRaw(req, res, error => {
+    parseRaw(req, res, async error => {
       if (error) return deny(res, error.type === 'entity.too.large' ? 413 : 400, 'WHATSAPP_BODY_REJECTED')
       if (!verifySignature(req.body, signature, config.appSecret)) return deny(res, 401, 'WHATSAPP_SIGNATURE_INVALID')
       let payload
@@ -44,8 +45,15 @@ export function createWhatsAppWebhook({ env = process.env } = {}) {
       catch { return deny(res, 400, 'WHATSAPP_PAYLOAD_INVALID') }
       const report = inspectEnvelope(payload, config)
       if (!report.ok) return deny(res, report.code === 'WHATSAPP_RESOURCE_DENIED' ? 403 : 400, report.code)
-      // Do not falsely acknowledge delivery or discard messages as successfully stored.
-      return deny(res, 503, 'WHATSAPP_INBOX_NOT_READY')
+      if (config.mode !== 'receive-only') return deny(res, 503, 'WHATSAPP_INBOX_NOT_READY')
+      try {
+        const result = await persist(payload, config)
+        if (result?.durable !== true) throw new Error('WHATSAPP_INBOX_UNAVAILABLE')
+        return res.status(200).json({ received: true })
+      } catch {
+        // Never leak provider payloads, SQL, phone numbers or credentials.
+        return deny(res, 503, 'WHATSAPP_INBOX_UNAVAILABLE')
+      }
     })
   }
 }

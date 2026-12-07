@@ -180,6 +180,10 @@
     {
       "file": "1796428800000_expand-legal-document-releases.js",
       "sha256": "23300ead2caaf76b9a90f6b76305847f7f413bf223d36f42abbf219f757f1ed1"
+    },
+    {
+      "file": "1796601600000_create-whatsapp-inbox.js",
+      "sha256": "c1e2b0bcde0a55caab9b3634c9420229fd53fcc5ac02a5253e07e29f656b4c96"
     }
   ]
 }

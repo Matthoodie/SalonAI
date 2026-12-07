@@ -3,8 +3,8 @@ export const WEBHOOK_PATH = '/api/webhooks/whatsapp'
 export function inspectWhatsAppConfiguration(env = {}) {
   const mode = env.WHATSAPP_WEBHOOK_MODE ?? 'disabled'
   const errors = []
-  if (!['disabled', 'verify-only'].includes(mode)) errors.push('WHATSAPP_MODE_INVALID')
-  const active = mode === 'verify-only'
+  if (!['disabled', 'verify-only', 'receive-only'].includes(mode)) errors.push('WHATSAPP_MODE_INVALID')
+  const active = ['verify-only', 'receive-only'].includes(mode)
   if (active) {
     if (!['development', 'test', 'staging'].includes(env.APP_ENV)) errors.push('WHATSAPP_ENVIRONMENT_DENIED')
     if (typeof env.WHATSAPP_APP_SECRET !== 'string' || !/^[a-fA-F0-9]{32}$/.test(env.WHATSAPP_APP_SECRET ?? '')) errors.push('WHATSAPP_APP_SECRET_INVALID')
@@ -15,10 +15,10 @@ export function inspectWhatsAppConfiguration(env = {}) {
   return {
     ok: errors.length === 0, errors,
     summary: {
-      mode: ['disabled', 'verify-only'].includes(mode) ? mode : 'invalid',
+      mode: ['disabled', 'verify-only', 'receive-only'].includes(mode) ? mode : 'invalid',
       webhook_path: WEBHOOK_PATH,
       verification_enabled: active && errors.length === 0,
-      durable_receiving_enabled: false, sending_enabled: false,
+      durable_receiving_enabled: mode === 'receive-only' && errors.length === 0, sending_enabled: false,
       network_requests: 0, database_writes: 0,
     },
   }
