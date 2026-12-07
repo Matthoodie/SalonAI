@@ -17,6 +17,38 @@ export function createWhatsAppWebhook({ env = process.env, persist = persistWhat
     res.setHeader('X-Content-Type-Options', 'nosniff')
     if (config.mode === 'disabled') return deny(res, 404, 'WHATSAPP_DISABLED')
     if (req.method === 'GET') {
+      // Temporary staging diagnostics: no tokens, URLs or payload values.
+      if (env.APP_ENV === 'staging') {
+        const diagnosticQuery = new URLSearchParams(
+          req.url.includes('?') ? req.url.slice(req.url.indexOf('?') + 1) : ''
+        )
+        const expectedKeys = ['hub.mode', 'hub.verify_token', 'hub.challenge']
+        const diagnosticChallenge = diagnosticQuery.get('hub.challenge') ?? ''
+        const diagnosticReport = {
+          event: 'WHATSAPP_VERIFY_DIAGNOSTIC',
+          time: new Date().toISOString(),
+          query_too_long: req.url.length > 4096,
+          expected_parameters_once: expectedKeys.every(
+            key => diagnosticQuery.getAll(key).length === 1
+          ),
+          unexpected_parameter_count: [...diagnosticQuery.keys()].filter(
+            key => !expectedKeys.includes(key)
+          ).length,
+          mode_is_subscribe: diagnosticQuery.get('hub.mode') === 'subscribe',
+          token_matches: equalToken(
+            diagnosticQuery.get('hub.verify_token') ?? '', config.verifyToken
+          ),
+          challenge_length: diagnosticChallenge.length,
+          challenge_is_digits: /^[0-9]{1,128}$/.test(diagnosticChallenge),
+          challenge_is_signed_integer: /^-?[0-9]{1,128}$/.test(diagnosticChallenge)
+        }
+        res.once('finish', () => {
+          console.info(JSON.stringify({
+            ...diagnosticReport, status: res.statusCode
+          }))
+        })
+      }
+
       if (req.url.length > 4096) return deny(res, 400, 'WHATSAPP_QUERY_INVALID')
       const query = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1))
       const keys = ['hub.mode', 'hub.verify_token', 'hub.challenge']
