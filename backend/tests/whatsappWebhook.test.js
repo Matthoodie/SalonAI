@@ -37,7 +37,7 @@ test('configuration summary contains no secrets or IDs',()=>{const output=JSON.s
 for(const method of ['GET','POST'])test('disabled route '+method,()=>serve(appFor({}),async send=>{assert.equal((await send({method})).status,404)}))
 test('GET returns exact challenge without quotes',async()=>{const r=await check({method:'GET',url:challenge()},200);assert.equal(r.text,'000123');assert.match(r.headers.get('content-type'),/^text\/plain/)})
 test('wrong verification token rejected without reflection',async()=>{const r=await check({method:'GET',url:challenge('secret_wrong')},403);assert.equal(r.text.includes('secret_wrong'),false)})
-for(const url of [WEBHOOK_PATH,challenge()+'&hub.challenge=9',challenge()+'&hub.verify_token=x',challenge()+'&unexpected=x',challenge().replace('subscribe','unsubscribe'),challenge().replace('000123','%3Cscript%3E'),challenge().replace('000123','9'.repeat(129)),WEBHOOK_PATH+'?x='+'x'.repeat(4100)]) {
+for(const url of [WEBHOOK_PATH,challenge()+'&hub.challenge=9',challenge()+'&hub.verify_token=x',challenge().replace('subscribe','unsubscribe'),challenge().replace('000123','%3Cscript%3E'),challenge().replace('000123','9'.repeat(129)),WEBHOOK_PATH+'?x='+'x'.repeat(4100)]) {
  test('GET invalid query '+url.slice(-35),async()=>{const r=await serve(appFor(),send=>send({method:'GET',url}));assert.ok([400,403].includes(r.status))})
 }
 for(const method of ['HEAD','PUT','DELETE','OPTIONS'])test('method denied '+method,()=>check({method},405))
@@ -104,4 +104,24 @@ test('real createApp mounts webhook before business auth and JSON parser',async(
    assert.equal((await send({method:'GET',url:'/api/legal/documents'})).status,401)
   })
  } finally {for(const [key,value] of Object.entries(old)){if(value===undefined)delete process.env[key];else process.env[key]=value}}
+})
+
+test('GET tolerates additional parameters while preserving exact challenge', async () => {
+  const url = challenge() + '&extra_one=x&extra_two=y&extra_three=z'
+  const result = await check({ method: 'GET', url }, 200)
+  assert.equal(result.text, '000123')
+})
+
+test('GET additional parameters do not bypass token verification', async () => {
+  await check({
+    method: 'GET',
+    url: challenge('wrong_token') + '&extra_one=x'
+  }, 403, 'WHATSAPP_VERIFICATION_DENIED')
+})
+
+test('GET additional parameters do not allow duplicate required parameters', async () => {
+  await check({
+    method: 'GET',
+    url: challenge() + '&extra_one=x&hub.challenge=123'
+  }, 400, 'WHATSAPP_QUERY_INVALID')
 })

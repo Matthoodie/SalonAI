@@ -52,7 +52,7 @@ export function createWhatsAppWebhook({ env = process.env, persist = persistWhat
       if (req.url.length > 4096) return deny(res, 400, 'WHATSAPP_QUERY_INVALID')
       const query = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1))
       const keys = ['hub.mode', 'hub.verify_token', 'hub.challenge']
-      if ([...query.keys()].some(key => !keys.includes(key)) || keys.some(key => query.getAll(key).length !== 1)) return deny(res, 400, 'WHATSAPP_QUERY_INVALID')
+      if (keys.some(key => query.getAll(key).length !== 1)) return deny(res, 400, 'WHATSAPP_QUERY_INVALID')
       if (query.get('hub.mode') !== 'subscribe' || !equalToken(query.get('hub.verify_token'), config.verifyToken)) return deny(res, 403, 'WHATSAPP_VERIFICATION_DENIED')
       const challenge = query.get('hub.challenge')
       if (!/^[0-9]{1,128}$/.test(challenge)) return deny(res, 400, 'WHATSAPP_QUERY_INVALID')
