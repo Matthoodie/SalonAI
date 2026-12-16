@@ -188,6 +188,10 @@
     {
       "file": "1796860800000_create-whatsapp-processing-jobs.js",
       "sha256": "b72629cc5fed4906f0cff0ba6c0188aab87d181912539c1db47d0d27bd43fe51"
+    },
+    {
+      "file": "1797379200000_whatsapp-contact-permissions.js",
+      "sha256": "dfbfe5f6b6b6e7fe545edc8978292d566f05dce3c68dff5c7d768e96bc8bbf3c"
     }
   ]
 }
