@@ -184,6 +184,10 @@
     {
       "file": "1796601600000_create-whatsapp-inbox.js",
       "sha256": "c1e2b0bcde0a55caab9b3634c9420229fd53fcc5ac02a5253e07e29f656b4c96"
+    },
+    {
+      "file": "1796860800000_create-whatsapp-processing-jobs.js",
+      "sha256": "b72629cc5fed4906f0cff0ba6c0188aab87d181912539c1db47d0d27bd43fe51"
     }
   ]
 }
