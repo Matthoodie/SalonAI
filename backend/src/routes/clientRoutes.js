@@ -1,3 +1,5 @@
+import pool from '../database/pool.js'
+import { createPermissionRouter } from '../whatsapp/permissionRouter.js'
 import { Router } from 'express'
 
 import {
@@ -17,6 +19,8 @@ import {
 } from '../middleware/clientSearchRateLimit.js'
 
 const router = Router()
+
+router.use('/:id/whatsapp-permissions', createPermissionRouter(pool))
 
 router.get(
   '/search',

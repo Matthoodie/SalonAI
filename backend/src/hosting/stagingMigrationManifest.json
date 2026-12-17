@@ -196,6 +196,10 @@
     {
       "file": "1797465600000_whatsapp-inbound-opt-outs.js",
       "sha256": "3846a4148ecb0d7884ebbb3ebaa616da8df30326c6bf873bc41dd8b4b79d3bdd"
+    },
+    {
+      "file": "1797552000000_whatsapp-permission-audit.js",
+      "sha256": "acf80c59dd316aca445824828fba7ef99483f8f7e6d8a2c5d04859f074086ecd"
     }
   ]
 }
