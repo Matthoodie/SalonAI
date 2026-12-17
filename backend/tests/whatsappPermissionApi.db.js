@@ -1,3 +1,4 @@
+import {up as renewalUp} from '../migrations/1797638400000_whatsapp-purpose-renewal.js'
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -37,6 +38,7 @@ function check(title,fn){
       await permissions(pgm)
       await optOuts(pgm)
       await up(pgm)
+      await renewalUp(pgm)
       const app=express()
       app.use(express.json(),(req,res,next)=>{
         const id=req.headers['x-fixture']==='admin'?8:7

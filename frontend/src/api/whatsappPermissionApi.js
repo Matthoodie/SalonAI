@@ -26,22 +26,30 @@ export function readSummary(d,clientId) {
   const permissions=purposes.map(p=>{
     const row=d.permissions.find(x=>x?.purpose===p)
     const clean=decision(row)
-    requireValid(row.permission_granted===(active && has_phone && !blocked_by_opt_out && row.decision==='granted'))
+    const blocked=Object.hasOwn(row,'blocked_by_opt_out')?row.blocked_by_opt_out:blocked_by_opt_out
+    requireValid(typeof blocked==='boolean' && (!blocked || blocked_by_opt_out))
+    requireValid(row.permission_granted===(active && has_phone && !blocked && row.decision==='granted'))
+    if(Object.hasOwn(row,'blocked_by_opt_out'))clean.blocked_by_opt_out=blocked
     return {...clean,permission_granted:row.permission_granted}
   })
   const history=d.history.map(row=>{
     requireValid(id(row?.revision) && ['owner','admin',null].includes(row.actor_role))
-    return {...decision(row,true),revision:row.revision,actor_role:row.actor_role}
+    return {...decision(row,true),...(row.renewed===true?{renewed:true}:{}),revision:row.revision,actor_role:row.actor_role}
   })
-  return {client_id:d.client_id,active,has_phone,blocked_by_opt_out,writes_enabled,history_truncated,revision,permissions,history}
+  const renewal={}
+  if(Object.hasOwn(d,'renewal_scope')){
+    requireValid(writes_enabled && blocked_by_opt_out && typeof d.renewal_scope==='string' && /^[a-f0-9]{64}$/.test(d.renewal_scope))
+    renewal.renewal_scope=d.renewal_scope
+  }
+  return {...renewal,client_id:d.client_id,active,has_phone,blocked_by_opt_out,writes_enabled,history_truncated,revision,permissions,history}
 }
 export function permissionApi(request=salonFetch) {
   function path(client) {
     requireValid(id(String(client)))
     return '/api/clients/'+client+'/whatsapp-permissions'
   }
-  async function send(client,options) {
-    const response=await request(path(client),options)
+  async function send(client,options,suffix='') {
+    const response=await request(path(client)+suffix,options)
     if(!response.ok) throw Object.assign(new Error('WA_HTTP'),{status:response.status})
     return (await response.json()).data
   }
@@ -49,16 +57,19 @@ export function permissionApi(request=salonFetch) {
     async read(client,signal) {
       return readSummary(await send(client,{method:'GET',signal}),client)
     },
-    async record(snapshot,purpose,language,reference,requestId,signal) {
+    async record(snapshot,purpose,language,reference,requestId,signal,renew=false) {
       const current=readSummary(snapshot,snapshot.client_id)
       const row=current.permissions.find(p=>p.purpose===purpose)
       requireValid(current.writes_enabled && row && uuid(reference) && uuid(requestId) && requestId!==reference)
-      const grant=row.decision!=='granted'
-      requireValid(!grant || (current.active && current.has_phone && !current.blocked_by_opt_out))
+      requireValid(typeof renew==='boolean')
+      if(renew)requireValid(current.renewal_scope && row.blocked_by_opt_out===true)
+      const grant=renew||row.decision!=='granted'
+      requireValid(!grant || (current.active && current.has_phone && (renew || !current.blocked_by_opt_out)))
       requireValid(['hr','en'].includes(language))
       const body={purpose,decision:grant?'granted':'withdrawn',language,evidence_ref:reference,
         request_id:requestId,expected_revision:current.revision,expected_event:row.event_id}
-      const saved=await send(current.client_id,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      if(renew)Object.assign(body,{renewal_scope:current.renewal_scope,confirmed_new_form:true})
+      const saved=await send(current.client_id,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},renew?'/renew':'')
       requireValid(saved?.decision===body.decision && saved.revision===body.expected_revision && id(saved.event_id))
     }
   }

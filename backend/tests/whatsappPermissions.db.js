@@ -1,3 +1,4 @@
+import {up as renewalUp,down as renewalDown} from '../migrations/1797638400000_whatsapp-purpose-renewal.js'
 import {up as optUp} from '../migrations/1797465600000_whatsapp-inbound-opt-outs.js'
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,6 +22,7 @@ async function fixture(fn){
   await up({sql:q=>db.query(q)})
   await db.query('CREATE TABLE whatsapp_inbox_events(id bigint PRIMARY KEY,binding_id bigint,salon_id bigint,kind text,payload jsonb,received_at timestamptz,UNIQUE(id,binding_id,salon_id))')
   await optUp({sql:q=>db.query(q)})
+  await renewalUp({sql:q=>db.query(q)})
   const api=createContactPermissions({async connect(){
    const c=await pool.connect()
    try{await c.query('SET search_path TO '+schema);return c}catch(e){c.release();throw e}
@@ -94,5 +96,5 @@ check('failed insert rolls back version',async(api,a,db)=>{
 })
 check('down allowed only before use',async(api,a,db)=>{
  const pgm={sql:q=>db.query(q)}
- await down(pgm);await up(pgm);await api.record(a);await assert.rejects(down(pgm))
+ await renewalDown(pgm);await down(pgm);await up(pgm);await renewalUp(pgm);await api.record(a);await assert.rejects(down(pgm))
 })

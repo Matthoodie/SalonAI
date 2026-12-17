@@ -1,3 +1,4 @@
+import {up as renewalUp,down as renewalDown} from '../migrations/1797638400000_whatsapp-purpose-renewal.js'
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -27,7 +28,7 @@ function check(label,fn,pre=false){
     INSERT INTO clients(id,salon_id,phone_normalized) VALUES(1,1,'+385910000000'),(2,1,'385910000000'),(3,2,'+385910000000')`)
    const pgm={sql:q=>db.query(q)}
    for(const step of [inbox,jobs,permissions])await step(pgm)
-   if(!pre)await up(pgm)
+   if(!pre){await up(pgm);await renewalUp(pgm)}
    await db.query("INSERT INTO whatsapp_inbox_bindings(salon_id,account_id,phone_id,active) VALUES(1,'111111111','222222222',true)")
    const scoped={async connect(){const c=await pool.connect();try{await c.query('SET search_path TO '+schema);return c}catch(e){c.release();throw e}}}
    const save=createWhatsAppInbox({pool:scoped}),api=createContactPermissions(scoped)
@@ -88,7 +89,7 @@ check('no automatic restoration or disclosure',async({send,api,grant,inspect})=>
  assert.ok(!JSON.stringify(await inspect()).includes('385910000000'))
 })
 check('empty down allowed, populated down denied',async({send,pgm})=>{
- await down(pgm);await up(pgm);await send('STOP');await assert.rejects(down(pgm))
+ await renewalDown(pgm);await down(pgm);await up(pgm);await send('STOP');await assert.rejects(down(pgm))
 })
 check('disabled trigger fails diagnostic',async({db,inspect})=>{
  await db.query('ALTER TABLE whatsapp_inbox_events DISABLE TRIGGER wa_inbound_opt_out')

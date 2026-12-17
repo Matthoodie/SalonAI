@@ -200,6 +200,10 @@
     {
       "file": "1797552000000_whatsapp-permission-audit.js",
       "sha256": "acf80c59dd316aca445824828fba7ef99483f8f7e6d8a2c5d04859f074086ecd"
+    },
+    {
+      "file": "1797638400000_whatsapp-purpose-renewal.js",
+      "sha256": "619ed86e3de906bcc9ee74233a06d53c39e3bd81495fe453a0ac970d137de806"
     }
   ]
 }

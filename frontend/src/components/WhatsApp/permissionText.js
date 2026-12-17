@@ -1,4 +1,6 @@
 const hr={
+ renew:'Ponovno prijavi', renewed:'Ponovna prijava',partial:'Odjava se i dalje primjenjuje na svrhe bez nove odluke.',
+ reconfirm:'Potvrđujem novu prijavu nakon odjave samo za odabranu svrhu i novi potpisani obrazac.',
  title:'WhatsApp komunikacija', read:'Samo pregled', refresh:'Osvježi', loading:'Učitavam dopuštenja…',
  error:'Dopuštenja trenutačno nisu dostupna.', denied:'Nemate pristup dopuštenjima ovog klijenta.',
  inactive:'Klijent je arhiviran.', missing:'Za ovog klijenta nema valjanog broja telefona.',
@@ -16,6 +18,8 @@ const hr={
  invalid:'Unesite valjanu referencu obrasca.', test:'Samo za testne podatke. Spremanje ne šalje poruku.'
 }
 const en={
+ renew:'Re-enrol', renewed:'Re-enrolment',partial:'The opt-out still applies to purposes without a new decision.',
+ reconfirm:'I confirm re-enrolment after the opt-out for this purpose only, using a new signed form.',
  title:'WhatsApp communication',read:'Read only',refresh:'Refresh',loading:'Loading permissions…',
  error:'Permissions are currently unavailable.',denied:'You cannot view permissions for this client.',
  inactive:'This client is archived.',missing:'This client has no valid phone number.',

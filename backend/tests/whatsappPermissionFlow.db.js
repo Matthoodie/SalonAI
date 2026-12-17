@@ -1,3 +1,4 @@
+import {up as renewalUp,down as renewalDown} from '../migrations/1797638400000_whatsapp-purpose-renewal.js'
 import {permissionApi} from '../../frontend/src/api/whatsappPermissionApi.js'
 import {createSalonApiContext} from '../../frontend/src/api/salonApiContext.js'
 import test,{after} from 'node:test'
@@ -40,6 +41,7 @@ function check(title,fn){
       await permissions(pgm)
       await optOuts(pgm)
       await up(pgm)
+      await renewalUp(pgm)
       // The test actor is fixed by the fixture, never taken from an HTTP header.
       const env={APP_ENV:'test'}
       let role='owner'
@@ -58,7 +60,7 @@ function check(title,fn){
       const origin='http://127.0.0.1:'+server.address().port
       const statuses=[]
       const context=createSalonApiContext({fetchImpl:async(path,options)=>{
-        assert.match(path,/^\/api\/clients\/[12]\/whatsapp-permissions$/)
+        assert.match(path,/^\/api\/clients\/[12]\/whatsapp-permissions(?:\/renew)?$/)
         assert.equal(options.headers.get('x-salon-id'),'1')
         const r=await fetch(origin+path,{...options,redirect:'error'})
         assert.match(r.headers.get('cache-control'),/no-store/)
@@ -73,7 +75,11 @@ function check(title,fn){
       const audit=async()=> (await db.query(`SELECT e.decision,e.purpose,e.revision,e.source,
         a.actor_role,a.actor_id FROM whatsapp_permission_events e
         LEFT JOIN whatsapp_permission_audit a ON a.event_id=e.id ORDER BY e.id`)).rows
-      await fn({read,save,audit,api,db,statuses,
+      const renew=(snapshot,purpose='reminders',proof=randomUUID(),key=randomUUID())=>
+        api.record(snapshot,purpose,'hr',proof,key,undefined,true)
+      const stop=async id=>db.query('INSERT INTO whatsapp_inbox_events VALUES($1,1,1,$2,$3,now())',
+        [id,'message',{type:'text',from:'385910000000',text:{body:'STOP'}}])
+      await fn({read,save,audit,api,db,statuses,renew,stop,env,pgm,
         setRole:r=>{role=r},enable:()=>{env.WHATSAPP_PERMISSION_WRITES='manual'},
         disable:()=>{delete env.WHATSAPP_PERMISSION_WRITES}})
     } finally {
@@ -181,4 +187,82 @@ check('synthetic STOP blocks both purposes and START cannot unblock',async({read
   }
   await assert.rejects(save(s,updates),{status:409})
   assert.equal((await audit()).length,1)
+})
+
+function renewalTest(label,run){
+  check('renewal '+label,async ctx=>{
+    ctx.enable()
+    ctx.env.WHATSAPP_RENEWAL_MODE='synthetic'
+    await ctx.stop(10)
+    await run(ctx)
+  })
+}
+renewalTest('owner restores only one client and one purpose',async({read,renew,api,db,audit})=>{
+  await db.query("UPDATE clients SET salon_id=1,phone_normalized='+385910000000' WHERE id=2")
+  await renew(await read())
+  const next=await read()
+  assert.deepEqual(flags(next),[false,true])
+  assert.equal(next.history[0].renewed,true)
+  assert.deepEqual(flags(await api.read('2')),[false,false])
+  assert.equal((await audit())[0].actor_role,'owner')
+  assert.equal((await db.query('SELECT count(*) n FROM whatsapp_inbound_opt_outs')).rows[0].n,'1')
+})
+renewalTest('second STOP with smaller ID invalidates a renewal',async({read,renew,stop})=>{
+  await renew(await read())
+  await stop(2)
+  assert.deepEqual(flags(await read()),[false,false])
+})
+renewalTest('stale STOP snapshot rejected',async({read,renew,stop,audit})=>{
+  const before=await read()
+  await stop(11)
+  await assert.rejects(renew(before),{status:409})
+  assert.deepEqual(await audit(),[])
+})
+renewalTest('admin cannot renew with owner snapshot',async({read,renew,setRole})=>{
+  const before=await read()
+  setRole('admin')
+  assert.equal((await read()).renewal_scope,undefined)
+  await assert.rejects(renew(before),{status:403})
+})
+renewalTest('separate activation and staging denied',async({read,renew,env})=>{
+  const before=await read()
+  delete env.WHATSAPP_RENEWAL_MODE
+  await assert.rejects(renew(before),{status:403})
+  env.WHATSAPP_RENEWAL_MODE='synthetic'
+  env.APP_ENV='staging'
+  await assert.rejects(renew(before),{status:403})
+})
+renewalTest('same request is idempotent and evidence cannot serve two purposes',async({read,renew,audit})=>{
+  const proof=randomUUID(),request=randomUUID(),before=await read()
+  await renew(before,updates,proof,request)
+  await renew(before,updates,proof,request)
+  await assert.rejects(renew(await read(),'reminders',proof),{status:409})
+  assert.equal((await audit()).length,1)
+})
+renewalTest('withdrawal and new proof',async({read,save,renew})=>{
+  await renew(await read())
+  await save(await read())
+  assert.deepEqual(flags(await read()),[false,false])
+  await renew(await read())
+  assert.deepEqual(flags(await read()),[false,true])
+})
+renewalTest('changing number and restoring it invalidates renewal',async({read,db,renew})=>{
+  await renew(await read())
+  await db.query("UPDATE clients SET phone_normalized=NULL WHERE id=1")
+  await db.query("UPDATE clients SET phone_normalized='385910000000' WHERE id=1")
+  assert.deepEqual(flags(await read()),[false,false])
+})
+renewalTest('populated audit resists rollback',async({read,renew,pgm})=>{
+  await renew(await read())
+  await assert.rejects(renewalDown(pgm),/WA_RENEWAL_DOWN_DENIED/)
+})
+check('renewal rejects pre-STOP evidence',async({enable,read,save,renew,stop,env})=>{
+  enable()
+  env.WHATSAPP_RENEWAL_MODE='synthetic'
+  const proof=randomUUID()
+  await save(await read(),updates,proof)
+  await stop(15)
+  await assert.rejects(renew(await read(),updates,proof),{status:409})
+  await renew(await read(),updates)
+  assert.deepEqual(flags(await read()),[true,false])
 })
