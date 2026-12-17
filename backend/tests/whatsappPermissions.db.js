@@ -1,3 +1,4 @@
+import {up as optUp} from '../migrations/1797465600000_whatsapp-inbound-opt-outs.js'
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -16,8 +17,10 @@ async function fixture(fn){
   await db.query('CREATE SCHEMA '+schema)
   await db.query('SET search_path TO '+schema)
   await db.query(`CREATE TABLE clients(id bigint PRIMARY KEY,salon_id bigint NOT NULL,phone_normalized text,active boolean NOT NULL);
-    INSERT INTO clients VALUES(1,1,'synthetic',true),(2,2,'synthetic',true),(3,1,null,true),(4,1,'inactive',false)`)
+    INSERT INTO clients VALUES(1,1,'385910000000',true),(2,2,'385910000000',true),(3,1,null,true),(4,1,'385920000000',false)`)
   await up({sql:q=>db.query(q)})
+  await db.query('CREATE TABLE whatsapp_inbox_events(id bigint PRIMARY KEY,binding_id bigint,salon_id bigint,kind text,payload jsonb,received_at timestamptz,UNIQUE(id,binding_id,salon_id))')
+  await optUp({sql:q=>db.query(q)})
   const api=createContactPermissions({async connect(){
    const c=await pool.connect()
    try{await c.query('SET search_path TO '+schema);return c}catch(e){c.release();throw e}
@@ -66,7 +69,7 @@ check('no phone or inactive client rejects grant',async(api,a)=>{
 check('old grant stays invalid after phone changed and restored',async(api,a,db)=>{
  await api.record(a)
  await db.query("UPDATE clients SET phone_normalized='other' WHERE id=1")
- await db.query("UPDATE clients SET phone_normalized='synthetic' WHERE id=1")
+ await db.query("UPDATE clients SET phone_normalized='385910000000' WHERE id=1")
  assert.equal((await api.inspect(a)).permission_granted,false)
  assert.equal((await api.record(a)).decision,'unknown')
  assert.equal((await api.record({...a,requestId:randomUUID(),expectedRevision:'3',evidenceRef:randomUUID()})).permission_granted,true)
