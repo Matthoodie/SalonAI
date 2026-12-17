@@ -1,0 +1,25 @@
+.wa-permissions{margin:18px 0 24px;color:var(--ui-text);font-size:14px;line-height:1.5;text-align:left;overflow-wrap:anywhere;container-type:inline-size}
+.wa-permissions *{box-sizing:border-box;min-width:0}
+.wa-permissions .wa-heading{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.wa-permissions h3{margin:0;color:var(--ui-ink);font-size:19px;line-height:1.35}
+.wa-permissions .wa-heading>span{font-size:12px;color:var(--ui-muted)}
+.wa-permissions p{font-size:14px;line-height:1.5;margin:10px 0;color:var(--ui-muted)}
+.wa-permissions button{font:inherit;font-size:13px;font-weight:650;cursor:pointer;color:var(--ui-accent);background:var(--ui-surface);border:1px solid var(--ui-line);padding:9px 13px;border-radius:10px;min-height:40px;white-space:normal}
+.wa-permissions .wa-heading>button:last-child{margin-left:auto}
+.wa-permissions button:hover:not(:disabled){background:var(--ui-accent-soft);border-color:var(--ui-accent-line)}
+.wa-permissions button:disabled{opacity:.6;cursor:default}
+.wa-permissions :focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}
+.wa-permissions .wa-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.wa-permissions .wa-options>div,.wa-permissions form{background:var(--ui-soft);border:1px solid var(--ui-line);border-radius:14px;padding:14px;display:grid;gap:8px;align-content:start;justify-items:start}
+.wa-permissions strong{color:var(--ui-ink);font-size:14px}
+.wa-permissions .wa-options span{color:var(--ui-muted);font-size:13px}
+.wa-permissions .wa-options .wa-yes{color:var(--ui-success)}
+.wa-permissions .wa-options .wa-no,.wa-permissions [role=alert]{color:var(--ui-danger)}
+.wa-permissions .wa-block{background:var(--ui-danger-soft);color:var(--ui-danger);padding:12px;border-radius:10px}
+.wa-permissions .wa-history{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px}
+.wa-permissions .wa-history span{font-size:18px}
+.wa-permissions .wa-entry{font-size:13px;color:var(--ui-muted);padding:12px 2px;border-bottom:1px solid var(--ui-line)}
+.wa-permissions form label{display:block;width:100%;font-size:14px}
+.wa-permissions form :is(input:not([type=checkbox]),select){width:100%;font:inherit;font-size:16px;border:1px solid var(--ui-line);border-radius:9px;padding:10px;background:var(--ui-surface);color:var(--ui-ink)}
+.wa-permissions form input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--ui-accent)}
+@container (max-width:440px){.wa-permissions .wa-options{grid-template-columns:1fr}.wa-permissions h3{width:100%}}

@@ -14,6 +14,7 @@ import {
   updateClientActive,
 } from '../../api/clientApi'
 import './Clients.css'
+import WhatsAppPermissions from '../../components/WhatsApp/WhatsAppPermissions'
 import ClientPets from '../../components/Pets/ClientPets'
 
 import {
@@ -68,7 +69,9 @@ function Clients({
   const [selectedClientId, setSelectedClientId] =
   useState(null)
 
-  const [petBusy, setPetBusy] = useState(false)
+  const [petSaving, setPetBusy] = useState(false)
+  const [waSaving, setWaSaving] = useState(false)
+  const petBusy = petSaving || waSaving
   const clientFormRef = useRef(null)
   const clientDetailRef = useRef(null)
 
@@ -589,6 +592,9 @@ const selectedClientUpcomingAppointments =
   aria-label={f("Zatvori profil klijenta")}
 >{f("Zatvori")} </button>
     </div>
+
+    <WhatsAppPermissions key={[salonId, selectedClient.id, selectedClient.updated_at].join('-')}
+      clientId={selectedClient.id} language={language} onBusy={setWaSaving} />
 
     <ClientPets key={`${salonId}:${selectedClient.id}`} salonId={salonId} client={selectedClient} onBusyChange={setPetBusy} />
 
