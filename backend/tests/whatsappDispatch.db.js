@@ -1,0 +1,221 @@
+import {up as jobs} from '../migrations/1796860800000_create-whatsapp-processing-jobs.js'
+import test,{after} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import pg from 'pg'
+import {inspectionOptions} from '../src/whatsapp/inboxInspection.js'
+import {enqueueOutbox,cancelOutbox,inspectOutbox} from '../src/whatsapp/outbox.js'
+import {up as inbox} from '../migrations/1796601600000_create-whatsapp-inbox.js'
+import {up as permissions} from '../migrations/1797379200000_whatsapp-contact-permissions.js'
+import {up as stops} from '../migrations/1797465600000_whatsapp-inbound-opt-outs.js'
+import {up as renewal} from '../migrations/1797638400000_whatsapp-purpose-renewal.js'
+import {up,down} from '../migrations/1797724800000_whatsapp-outbox.js'
+const connectionString=process.env.DATABASE_URL
+const database=decodeURIComponent(new URL(connectionString).pathname.slice(1))
+inspectionOptions(['--test','--database',database,'--salon','1','--check'],process.env)
+const admin=new pg.Pool({connectionString,max:1})
+after(()=>admin.end())
+function check(label,fn){
+  test('dispatch DB '+label,async()=>{
+    const schema='wa_box_'+randomUUID().replaceAll('-','')
+    assert.equal((await admin.query('SELECT current_database() n')).rows[0].n,database)
+    await admin.query('CREATE SCHEMA '+schema)
+    const pool=new pg.Pool({connectionString,options:'-c search_path='+schema,max:4,statement_timeout:8000})
+    const db=await pool.connect()
+    try{
+      assert.equal((await db.query('SELECT current_schema() s')).rows[0].s,schema)
+      await db.query(`CREATE TABLE salons(id bigint PRIMARY KEY,active boolean DEFAULT true);
+        INSERT INTO salons(id) VALUES(1),(2);
+        CREATE TABLE clients(id bigint PRIMARY KEY,salon_id bigint,phone_normalized text,active boolean DEFAULT true);
+        INSERT INTO clients(id,salon_id,phone_normalized) VALUES(1,1,'+385910000000'),(2,1,'385920000000'),(3,2,'385910000000');
+        CREATE TABLE appointments(id bigint PRIMARY KEY,salon_id bigint,client_id bigint, ends_at timestamptz,employee_id bigint, service_id bigint, price_cents int,duration_minutes int,recipient_revision int DEFAULT 1,
+          starts_at timestamptz DEFAULT now()+interval '2 days',updated_at timestamptz DEFAULT now(),status text DEFAULT 'confirmed');
+        INSERT INTO appointments(id,salon_id,client_id) VALUES(1,1,1),(2,2,3)`)
+      const pgm={sql:q=>db.query(q)}
+      for(const step of [inbox,jobs,permissions,stops,renewal,up,workerUp,planning,dispatchUp])await step(pgm)
+      await db.query(`INSERT INTO whatsapp_inbox_bindings(salon_id,account_id,phone_id,active)
+        VALUES(1,'11111111','22222222',true),(2,'33333333','44444444',true)`)
+      const decide=(purpose='appointment_updates',decision='granted')=>db.query(`
+        INSERT INTO whatsapp_permission_events(salon_id,client_id,revision,purpose,decision,language,source,evidence_ref,request_id)
+        VALUES(1,1,1,$1,$2,'hr','signed_form',$3,$4)`,[purpose,decision,randomUUID(),randomUUID()])
+      await decide()
+      const args={salonId:'1',appointmentId:'1',bindingId:'1',clientId:'1',
+        kind:'confirmation',scheduledAt:new Date(Date.now()-10000).toISOString()}
+      const add=(overrides={},client=db)=>enqueueOutbox(client,{...args,...overrides})
+      const cancel=(outboxId,salonId='1')=>cancelOutbox(db,{salonId,outboxId,reason:'superseded'})
+      const inspect=(salonId='1')=>inspectOutbox(db,{salonId,database})
+      await fn({db,pool,pgm,decide,add,cancel,inspect})
+    }finally{
+      await db.query('ROLLBACK').catch(()=>{})
+      db.release()
+      await pool.end()
+      await admin.query('DROP SCHEMA '+schema+' CASCADE')
+    }
+  })
+}
+import {up as workerUp,down as workerDown} from '../migrations/1797811200000_whatsapp-outbox-simulation.js'
+import {up as planning,down as removePlan} from '../migrations/1797984000000_whatsapp-appointment-planning.js'
+import {appointmentDraft} from '../src/whatsapp/appointmentDraft.js'
+const scope={database,salonId:'1',accountId:'11111111',phoneId:'22222222'}
+async function setup(db,decide){
+  await decide('reminders')
+  await db.query(`ALTER TABLE salons ADD COLUMN name text DEFAULT 'Studio', ADD COLUMN timezone text DEFAULT 'Europe/Zagreb';
+    CREATE TABLE employees(id bigint,salon_id bigint,name text);
+    INSERT INTO employees VALUES(1,1,'Ana'),(2,2,'Private');
+    CREATE TABLE appointment_items(appointment_id bigint,salon_id bigint,employee_id bigint,position int,service_name text);
+    INSERT INTO appointment_items VALUES(3,1,1,2,'Second'),(3,1,1,1,'First'),(3,2,2,1,'Private');
+    UPDATE whatsapp_permission_events SET language='en' WHERE purpose='reminders';
+    INSERT INTO whatsapp_appointment_plans VALUES (1,1,true,1440);
+    INSERT INTO appointments(id,salon_id,client_id,employee_id) VALUES(3,1,1,1)`)
+  return async(kind='confirmation',patch={})=>{
+    const row=(await db.query('SELECT id::text FROM whatsapp_outbox WHERE kind=$1 ORDER BY id DESC LIMIT 1',[kind])).rows[0]
+    return appointmentDraft(db,{...scope,...patch},row.id)
+  }
+}
+import {up as dispatchUp,down as dispatchDown} from '../migrations/1798070400000_whatsapp-dispatch.js'
+import {testDispatch,inspectDispatch,templateFingerprint} from '../src/whatsapp/dispatch.js'
+const good=async()=>({status:200,json:async()=>({messages:[{id:'wamid.fixture'}]})})
+async function ready(db,decide){
+  const read=await setup(db,decide)
+  const draft=await read()
+  const id=(await db.query("SELECT id FROM whatsapp_outbox WHERE kind='confirmation'")).rows[0].id
+  await db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,5,50000,10000)')
+  await db.query(`INSERT INTO wa_template_approvals VALUES(1,1,$1,$2,$3,true,now()+interval '1 hour')`,
+    [draft.name,draft.languageCode,templateFingerprint(scope,draft)])
+  return id
+}
+const view=db=>inspectDispatch(db,scope)
+const statusEvent=(db,status,recipient_id='385910000000')=>db.query(`INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
+    VALUES(1,1,$1,repeat('b',64),'status','wamid.fixture','1504902988',$2)`,
+    [randomUUID().replaceAll('-','').repeat(2),{status,recipient_id}])
+check('empty inspection',async({db})=>{
+  const r=await view(db)
+  assert.equal(r.policy_enabled,false)
+  assert.equal(r.attempts,0)
+  assert.deepEqual(r.outcomes,{})
+  assert.equal(r.writes_performed,false)
+  await assert.rejects(inspectDispatch(db,{...scope,database:'wrong'}))
+})
+check('fixed endpoint and template only',async({db,pool,decide})=>{
+  const id=await ready(db,decide)
+  let request
+  const result=await testDispatch(pool,scope,id,async(url,opts)=>{request={url,opts};return good()})
+  assert.equal(result.state,'accepted')
+  assert.equal(result.delivery_confirmed,false)
+  assert.equal(request.url,'https://graph.facebook.com/v27.0/22222222/messages')
+  assert.equal(request.opts.redirect,'error')
+  assert.equal(request.opts.method,'POST')
+  const body=JSON.parse(request.opts.body)
+  assert.equal(body.to,'385910000000')
+  assert.equal(body.type,'template')
+  assert.equal(body.template.language.code,'hr')
+  assert.equal(body.template.components[0].parameters[3].text,'First, Second')
+  assert.equal((await view(db)).reserved_30d_micros,'10000')
+  assert.doesNotMatch(JSON.stringify(await view(db)),/38591|wamid|First|Ana|TEST_ONLY/)
+})
+for(const [key,sql] of Object.entries({
+  disabled:'UPDATE wa_dispatch_policy SET enabled=false',
+  inactive:'UPDATE salons SET active=false',binding:'UPDATE whatsapp_inbox_bindings SET active=false',
+  changed:"UPDATE clients SET phone_normalized='385920000001'",
+  cancelled:"UPDATE appointments SET status='cancelled',updated_at=clock_timestamp() WHERE id=3",
+  withdrawn:"UPDATE whatsapp_permission_events SET decision='withdrawn'",
+  expired:"UPDATE wa_template_approvals SET valid_until=now()-interval '1 second'",
+  unapproved:'UPDATE wa_template_approvals SET approved=false',
+  missing:'DELETE FROM wa_template_approvals',
+  mismatch:"UPDATE wa_template_approvals SET fingerprint=repeat('a',64)",
+  plan:'UPDATE whatsapp_appointment_plans SET enabled=false',
+  stop:`INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
+    VALUES(1,1,repeat('a',64),repeat('b',64),'message','fixture','1504902988','{"type":"text","from":"385910000000","text":{"body":"STOP"}}')`
+}))check('block '+key,async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  await db.query(sql)
+  let n=0
+  const r=await testDispatch(pool,scope,id,async()=>{n++;return good()})
+  assert.equal(r.requests,0)
+  assert.equal(n,0)
+  assert.equal((await view(db)).attempts,0)
+})
+check('other salon or phone',async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  for(const patch of [{salonId:'2'},{phoneId:'77777777'},{accountId:'66666666'}])
+    assert.equal((await testDispatch(pool,{...scope,...patch},id,good)).requests,0)
+  assert.equal((await view(db)).attempts,0)
+})
+check('future reminder blocked despite approval',async({pool,db,decide})=>{
+  const read=await setup(db,decide)
+  const draft=await read('reminder')
+  await db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,5,50000,10000)')
+  await db.query(`INSERT INTO wa_template_approvals VALUES(1,1,$1,$2,$3,true,now()+interval '1 hour')`,
+    [draft.name,draft.languageCode,templateFingerprint(scope,draft)])
+  const id=(await db.query("SELECT id FROM whatsapp_outbox WHERE kind='reminder'")).rows[0].id
+  assert.equal((await testDispatch(pool,scope,id,good)).requests,0)
+})
+check('one concurrent winner',async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  let n=0
+  await Promise.all(Array.from({length:6},()=>testDispatch(pool,scope,id,async()=>{n++;return good()})))
+  assert.equal(n,1)
+  assert.equal((await view(db)).attempts,1)
+})
+for(const field of ['max_24h=1','budget_30d_micros=10000'])check('parallel cap '+field,async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  await db.query('UPDATE wa_dispatch_policy SET '+field)
+  await db.query("INSERT INTO appointment_items VALUES(4,1,1,1,'Next'); INSERT INTO appointments(id,salon_id,client_id,employee_id) VALUES(4,1,1,1)")
+  const next=(await db.query("SELECT id FROM whatsapp_outbox WHERE appointment_id=4 AND kind='confirmation'")).rows[0].id
+  const results=await Promise.all([id,next].map(x=>testDispatch(pool,scope,x,good)))
+  assert.deepEqual(results.map(x=>x.state).sort(),['accepted','limit'])
+  assert.equal((await view(db)).attempts,1)
+})
+for(const [expected,stub] of [['unknown',async()=>{throw Error('timeout')}],
+  ['rejected',async()=>({status:401,json:async()=>({error:{code:190}})})]])check('no retry '+expected,async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  assert.equal((await testDispatch(pool,scope,id,stub)).state,expected)
+  assert.equal((await testDispatch(pool,scope,id,good)).requests,0)
+  assert.equal((await view(db)).outcomes[expected],1)
+})
+check('out of order webhook states and mismatched recipient',async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  await testDispatch(pool,scope,id,good)
+  await statusEvent(db,'read','385910000001')
+  assert.equal((await view(db)).outcomes.accepted,1)
+  for(const status of ['sent','failed','delivered','read']){
+    await statusEvent(db,status)
+    assert.equal((await view(db)).outcomes[status],1)
+  }
+  await statusEvent(db,'sent')
+  assert.deepEqual((await view(db)).outcomes,{read:1})
+})
+check('blocked after reservation',async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  const wrapper={connect:async()=>{
+    const c=await pool.connect()
+    return {release:b=>c.release(b),query:async(...a)=>{
+      const r=await c.query(...a)
+      if(a[0]==='COMMIT')await db.query('UPDATE wa_dispatch_policy SET enabled=false')
+      return r
+    }}
+  }}
+  assert.equal((await testDispatch(wrapper,scope,id,good)).requests,0)
+  assert.equal((await view(db)).outcomes.blocked,1)
+})
+check('crash after commit',async({pool,db,decide})=>{
+  const id=await ready(db,decide)
+  const wrapper={connect:async()=>{
+    const c=await pool.connect()
+    return {release:b=>c.release(b),query:async(...a)=>{
+      const r=await c.query(...a)
+      if(a[0]==='COMMIT')throw Error('crash')
+      return r
+    }}
+  }}
+  await assert.rejects(testDispatch(wrapper,scope,id,good))
+  assert.equal((await testDispatch(pool,scope,id,good)).requests,0)
+  assert.equal((await view(db)).outcomes.unknown,1)
+})
+check('down and constraints',async({db,pgm})=>{
+  await dispatchDown(pgm);await dispatchUp(pgm)
+  await assert.rejects(db.query('INSERT INTO wa_dispatch_policy VALUES(1,2,true,1,10,5)'),{code:'23503'})
+  await assert.rejects(db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,1,10,15)'),{code:'23514'})
+  await db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,1,10,5)')
+  await assert.rejects(dispatchDown(pgm),/WA_DISPATCH_DOWN_DENIED/)
+})

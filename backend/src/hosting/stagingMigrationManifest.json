@@ -220,6 +220,10 @@
     {
       "file": "1797984000000_whatsapp-appointment-planning.js",
       "sha256": "f2d7983e0f4e608e6f809ac104f74a189b97538c68b140bc74ac4318cb4c35aa"
+    },
+    {
+      "file": "1798070400000_whatsapp-dispatch.js",
+      "sha256": "88eaaae8f3ecb94ae3953d6debb671c3640c29f3ac3a54029002e1918c09dbb3"
     }
   ]
 }
