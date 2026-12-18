@@ -1,3 +1,4 @@
+import {eligibilityArgs,eligibilitySQL} from './outboxEligibility.js'
 import {randomUUID} from 'node:crypto'
 
 const id=x=>typeof x==='string' && /^[1-9][0-9]{0,18}$/.test(x) && BigInt(x)<=9223372036854775807n
@@ -83,13 +84,17 @@ export async function finishSimulation(pool,scope,claim,outcome){
     const args=[claim.id,scope.salonId]
     const lock=await db.query("SELECT id FROM whatsapp_outbox WHERE id=$1 AND salon_id=$2 AND state='queued' FOR UPDATE",args)
     if(!lock.rowCount)return 'stale'
-    const {rows:[row]}=await db.query(`UPDATE whatsapp_outbox_simulations SET
-      state=CASE WHEN $3='success' THEN 'simulated' WHEN $3='transient' AND attempts<3 THEN 'retry' ELSE 'failed' END,
-      last_error=NULLIF($3,'success'),lease_token=NULL,lease_until=NULL,
-      next_attempt_at=CASE WHEN $3='transient' AND attempts<3 THEN clock_timestamp()+attempts*interval '15 seconds' END,
-      finished_at=CASE WHEN $3<>'transient' OR attempts=3 THEN clock_timestamp() END
-      WHERE outbox_id=$1 AND state='processing' AND lease_token=$2 AND lease_until>clock_timestamp()
-      RETURNING state`,[claim.id,claim.token,outcome])
+    const {rows:[row]}=await db.query(`WITH checked AS (`+eligibilitySQL+`), decision AS (
+      SELECT id,CASE WHEN reason='ready' THEN $6::text ELSE 'permanent' END AS result FROM checked
+    )
+    UPDATE whatsapp_outbox_simulations j SET
+      state=CASE WHEN result='success' THEN 'simulated' WHEN result='transient' AND attempts<3 THEN 'retry' ELSE 'failed' END,
+      last_error=NULLIF(result,'success'),lease_token=NULL,lease_until=NULL,
+      next_attempt_at=CASE WHEN result='transient' AND attempts<3 THEN clock_timestamp()+attempts*interval '15 seconds' END,
+      finished_at=CASE WHEN result<>'transient' OR attempts=3 THEN clock_timestamp() END
+      FROM decision d WHERE j.outbox_id=d.id AND j.state='processing'
+        AND j.lease_token=$5 AND j.lease_until>clock_timestamp()
+      RETURNING j.state`,[...eligibilityArgs(scope),claim.id,claim.token,outcome])
     return row?.state??'stale'
   })
 }

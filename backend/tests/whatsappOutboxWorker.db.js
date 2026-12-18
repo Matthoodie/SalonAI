@@ -55,7 +55,7 @@ function check(label,fn){
 }
 import {up as workerUp,down as workerDown} from '../migrations/1797811200000_whatsapp-outbox-simulation.js'
 import {claimSimulation as claim,finishSimulation as finish,inspectSimulation as view,simulateBatch as batch} from '../src/whatsapp/outboxWorker.js'
-const scope={database,salonId:'1',mode:'simulate',environment:'test'}
+const scope={database,accountId:'11111111',phoneId:'22222222',salonId:'1',mode:'simulate',environment:'test'}
 const other={...scope,salonId:'2'}
 const expire=db=>db.query("UPDATE whatsapp_outbox_simulations SET lease_until=now()-interval '1 second'")
 const ready=db=>db.query("UPDATE whatsapp_outbox_simulations SET next_attempt_at=now()-interval '1 second'")
@@ -185,4 +185,118 @@ check('empty rollback preserves source',async({pgm,inspect,add})=>{
   await add()
   await workerDown(pgm)
   assert.equal((await inspect()).total,'1')
+})
+
+import {inspectEligibility as inspectGate} from '../src/whatsapp/outboxEligibility.js'
+const stop=(db,key='a',phone='385910000000')=>db.query(`
+  INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
+  VALUES(1,1,repeat($1,64),repeat('b',64),'message',$1,'1504902988',$2)`,
+  [key,{type:'text',from:phone,text:{body:'STOP'}}])
+for(const [label,sql,reason] of [
+  ['salon','UPDATE salons SET active=false WHERE id=1','salon_inactive'],
+  ['binding','UPDATE whatsapp_inbox_bindings SET active=false WHERE id=1','binding_mismatch'],
+  ['phone resource',"UPDATE whatsapp_inbox_bindings SET phone_id='987654321' WHERE id=1",'binding_mismatch'],
+  ['account',"UPDATE whatsapp_inbox_bindings SET account_id='987654321' WHERE id=1",'binding_mismatch'],
+  ['contact','UPDATE clients SET active=false WHERE id=1','contact_unavailable'],
+  ['missing phone','UPDATE clients SET phone_normalized=NULL WHERE id=1','contact_unavailable'],
+  ['phone revision',"UPDATE clients SET phone_normalized='385920000001' WHERE id=1",'contact_changed'],
+  ['restored phone',"UPDATE clients SET phone_normalized='385920000001' WHERE id=1; UPDATE clients SET phone_normalized='+385910000000' WHERE id=1",'contact_changed'],
+  ['appointment version',"UPDATE appointments SET updated_at=updated_at+interval '1 microsecond' WHERE id=1",'appointment_changed'],
+  ['other client','UPDATE appointments SET client_id=2 WHERE id=1','appointment_changed'],
+  ['completed',"UPDATE appointments SET status='completed' WHERE id=1",'wrong_status'],
+  ['cancelled',"UPDATE appointments SET status='cancelled' WHERE id=1",'wrong_status'],
+  ['past','UPDATE appointments SET starts_at=now() WHERE id=1','expired']
+]){
+  check('final guard '+label,async({pool,db,add})=>{
+    await add()
+    const a=await claim(pool,scope)
+    await db.query(sql)
+    assert.equal((await inspectGate(db,scope)).reasons[reason],'1')
+    assert.equal(await finish(pool,scope,a,'success'),'failed')
+    assert.equal(await claim(pool,scope),null)
+    assert.equal((await view(db,scope)).simulated,'0')
+  })
+}
+check('guard ignores STOP for different phone',async({pool,db,add})=>{
+  await add()
+  await stop(db,'b','385920000000')
+  assert.deepEqual((await batch(pool,scope,1,'success')).states,['simulated'])
+})
+check('STOP after claim overrides transient outcome',async({pool,db,add})=>{
+  await add()
+  const a=await claim(pool,scope)
+  await stop(db)
+  assert.equal((await inspectGate(db,scope)).reasons.opt_out,'1')
+  assert.equal(await finish(pool,scope,a,'transient'),'failed')
+})
+check('renewal followed by another STOP',async({pool,db,add})=>{
+  await stop(db)
+  await db.query(`INSERT INTO whatsapp_permission_events(salon_id,client_id,revision,purpose,decision,language,source,evidence_ref,request_id,renewal_scope)
+    VALUES(1,1,1,'appointment_updates','granted','hr','signed_form',$1,$2,wa_stop_scope(1,'385910000000'))`,[randomUUID(),randomUUID()])
+  await add()
+  assert.equal((await inspectGate(db,scope)).ready_for_simulation,'1')
+  const a=await claim(pool,scope)
+  await stop(db,'c')
+  assert.equal(await finish(pool,scope,a,'success'),'failed')
+})
+for(const decision of ['granted','withdrawn']){
+  check('new decision '+decision,async({pool,db,add,decide})=>{
+    await add()
+    const a=await claim(pool,scope)
+    await decide('appointment_updates',decision)
+    assert.equal((await inspectGate(db,scope)).reasons.permission_changed,'1')
+    assert.equal(await finish(pool,scope,a,'success'),'failed')
+  })
+}
+check('reminder allowed independently of appointment updates',async({pool,add,decide})=>{
+  await decide('reminders')
+  await add({kind:'reminder'})
+  await decide('appointment_updates','withdrawn')
+  assert.deepEqual((await batch(pool,scope,1,'success')).states,['simulated'])
+})
+check('expired reminder after claim',async({pool,db,add,decide})=>{
+  await decide('reminders')
+  await add({kind:'reminder'})
+  const a=await claim(pool,scope)
+  await db.query('UPDATE appointments SET starts_at=now() WHERE id=1')
+  assert.equal(await finish(pool,scope,a,'success'),'failed')
+})
+check('cancellation notice for cancelled future appointment',async({db,pool,add})=>{
+  await db.query("UPDATE appointments SET status='cancelled' WHERE id=1")
+  await add({kind:'cancellation'})
+  assert.deepEqual((await batch(pool,scope,1,'success')).states,['simulated'])
+})
+check('no configured resources fails closed',async({db,pool,add})=>{
+  await add()
+  const bad={...scope,phoneId:null}
+  const r=await inspectGate(db,bad)
+  assert.equal(r.resources_configured,false)
+  assert.equal(r.ready_for_simulation,'0')
+  assert.deepEqual((await batch(pool,bad,1,'success')).states,['failed'])
+})
+check('read-only report and duplicate prevention',async({pool,db,add})=>{
+  await add()
+  assert.equal((await inspectGate(db,other)).total,'0')
+  const r=await inspectGate(db,scope)
+  assert.equal(r.ready_for_simulation,'1')
+  assert.equal(r.delivery_authorized,false)
+  assert.equal(r.writes_performed,false)
+  assert.doesNotMatch(JSON.stringify(r),/38591|11111111|22222222|token|client_id/)
+  assert.equal((await view(db,scope)).processing,'0')
+  await batch(pool,scope,1,'success')
+  const result=await inspectGate(db,scope)
+  assert.equal(result.ready_for_simulation,'0')
+  assert.equal(result.reasons.simulation_exists,'1')
+  assert.deepEqual((await batch(pool,scope,1,'success')).states,[])
+})
+check('future and cancelled reports',async({db,add,cancel})=>{
+  const a=await add({scheduledAt:new Date(Date.now()+3600000).toISOString()})
+  assert.equal((await inspectGate(db,scope)).reasons.not_due,'1')
+  await cancel(a.id)
+  assert.equal((await inspectGate(db,scope)).reasons.cancelled,'1')
+})
+check('wrong database or missing salon',async({db})=>{
+  await assert.rejects(inspectGate(db,{...scope,database:'wrong'}))
+  await assert.rejects(inspectGate(db,{...scope,salonId:'99'}))
+  assert.equal((await inspectGate(db,scope)).total,'0')
 })
