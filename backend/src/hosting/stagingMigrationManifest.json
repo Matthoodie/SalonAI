@@ -216,6 +216,10 @@
     {
       "file": "1797897600000_whatsapp-test-delivery.js",
       "sha256": "1eb137a53ce74f7d3a373d906fc27daf7dcf1ded644cbdadcc37e8704c873662"
+    },
+    {
+      "file": "1797984000000_whatsapp-appointment-planning.js",
+      "sha256": "f2d7983e0f4e608e6f809ac104f74a189b97538c68b140bc74ac4318cb4c35aa"
     }
   ]
 }
