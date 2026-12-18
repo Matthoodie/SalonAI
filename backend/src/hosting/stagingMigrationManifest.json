@@ -212,6 +212,10 @@
     {
       "file": "1797811200000_whatsapp-outbox-simulation.js",
       "sha256": "81f9d853ba08e8e029bd6b3fd78962ab32982d98d9c6572581420a3ed70db23f"
+    },
+    {
+      "file": "1797897600000_whatsapp-test-delivery.js",
+      "sha256": "1eb137a53ce74f7d3a373d906fc27daf7dcf1ded644cbdadcc37e8704c873662"
     }
   ]
 }
