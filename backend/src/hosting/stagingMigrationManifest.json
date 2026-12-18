@@ -204,6 +204,10 @@
     {
       "file": "1797638400000_whatsapp-purpose-renewal.js",
       "sha256": "619ed86e3de906bcc9ee74233a06d53c39e3bd81495fe453a0ac970d137de806"
+    },
+    {
+      "file": "1797724800000_whatsapp-outbox.js",
+      "sha256": "30dc48aad4534d387444849d03f305891c89fb01b2e251c310da092d3b3e3f7b"
     }
   ]
 }
