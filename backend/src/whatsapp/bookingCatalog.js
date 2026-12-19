@@ -66,19 +66,21 @@ export async function catalog(db,salonId){
   return {timezone:salon.timezone,groups:groupCatalog(rows)}
 }
 
-export async function offers(db,salonId,selected,now=Date.now()){
+export async function offers(db,salonId,selected,now=Date.now(),preferred=null){
   const {timezone,groups}=await catalog(db,salonId)
   const item=groups.flatMap(g=>g.items).find(s=>s.id===selected.id)
   requireSafe(item&&item.name===selected.name&&item.price===selected.price&&item.minutes===selected.minutes)
   const employees=(await db.query(`SELECT e.id::text FROM employee_services q
     JOIN employees e ON e.id=q.employee_id AND e.salon_id=q.salon_id
     WHERE q.salon_id=$1 AND q.service_id=$2 AND e.active ORDER BY e.id`,[salonId,item.id])).rows
+  if(preferred!==null)requireSafe(id(preferred))
   const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
   const startDay=Date.parse(fmt.format(now).slice(0,10)+'T00:00:00Z')
   const slots=[]
-  for(let day=0;employees.length&&day<7&&slots.length<3;day++){
+  for(let day=0;employees.length&&day<7&&new Set(slots.map(s=>s.start)).size<3;day++){
     const date=new Date(startDay+day*86400000).toISOString().slice(0,10)
     for(const {id:employeeId} of employees){
+      if(preferred!==null&&preferred!==employeeId)continue
       const {data}=await getAvailabilityDayContext({employeeId,serviceId:item.id,date,slotIntervalMinutes:30},db)
       requireSafe(data&&String(data.employee.salon_id)===salonId&&String(data.salon.id)===salonId&&data.salon.timezone===timezone)
       for(const time of data.availableSlots){
@@ -90,7 +92,7 @@ export async function offers(db,salonId,selected,now=Date.now()){
     }
   }
   slots.sort((a,b)=>a.start-b.start||collator.compare(a.employee,b.employee))
-  return {timezone,service:{...item,slots:slots.slice(0,3)}}
+  return {timezone,service:{...item,slots:slots.filter((s,i)=>!i||slots[i-1].start!==s.start).slice(0,3)}}
 }
 
 // Only the conversation uses this projection. Keep the full catalogue and its numbering.

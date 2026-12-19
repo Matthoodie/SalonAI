@@ -447,7 +447,7 @@ async function createInTransaction({
     starts_at,
     notes,
     recipient_type, pet_id,
-}, db) {
+}, db, source = 'manual') {
 
     const salon = await findSalonById(salon_id,
     db
@@ -564,7 +564,7 @@ const startsAt = new Date(starts_at)
         duration_minutes:
             selected.duration_minutes,
         status: 'confirmed',
-        source: 'manual',
+        source,
         notes: notes ?? null,
     }
 
@@ -591,6 +591,13 @@ const startsAt = new Date(starts_at)
 
         throw error
     }
+}
+
+// Only the internal booking transaction can select this source.
+export async function insertWhatsAppVisit(input, db) {
+  if (!db) throw Error('WA_BOOKING_TRANSACTION_REQUIRED')
+  await findEmployeeForUpdate(db, {employeeId:input.employee_id,salonId:input.salon_id})
+  return createInTransaction(input, db, 'whatsapp')
 }
 
 export async function prepareAppointmentCreation(input, db) {

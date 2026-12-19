@@ -1,0 +1,84 @@
+import {createHash} from 'node:crypto'
+import {inspectionOptions} from './inboxInspection.js'
+import {insertWhatsAppVisit} from '../services/appointmentService.js'
+import {getAvailabilityDayContext} from '../services/availabilityService.js'
+import {zonedDateTimeToUtc} from '../utils/timezone.js'
+
+const check=(ok,message='INVALID')=>{if(!ok)throw Error(message)}
+const validId=s=>typeof s==='string'&&/^[1-9]\d*$/.test(s)&&Number.isSafeInteger(Number(s))
+const demoKey='fc50da8d-4c6b-431f-88ce-dbe1ef39c060'
+const demoName='ZRIHTAN W33 TEST'
+const clean=s=>String(s).replace(/[\p{C}\p{Zl}\p{Zp}]/gu,' ').replace(/\s+/gu,' ').trim()
+
+export function confirmOffer(snapshot,result,now){
+  check(snapshot&&result?.phase==='proposal'&&result.proposal)
+  const {service,timezone,salonId,issued}=snapshot
+  const p=result.proposal
+  check(validId(salonId)&&salonId===p.salonId&&validId(p.serviceId)&&p.serviceId===service.id&&validId(p.employeeId))
+  check(Number.isSafeInteger(issued)&&Number.isSafeInteger(now)&&now>=issued&&now-issued<900000,'EXPIRED')
+  const slot=service.slots.find(s=>s.employeeId===p.employeeId&&new Date(s.start).toISOString()===p.startsAt)
+  check(slot&&slot.start>now&&slot.start%60000===0,'SLOT')
+  check(typeof timezone==='string'&&typeof service.name==='string'&&Number.isSafeInteger(service.price)&&service.price>=0&&Number.isSafeInteger(service.minutes)&&service.minutes>0)
+  return {salonId,timezone,serviceId:service.id,employeeId:slot.employeeId,employee:slot.employee,
+    name:service.name,price:service.price,minutes:service.minutes,start:slot.start}
+}
+
+// Local only. Never accept scope, snapshot or sender from an HTTP request.
+export async function commitBooking(db,context,snapshot,result){
+  const {mode,database,salonId}=context
+  check(['--dev','--test'].includes(mode))
+  inspectionOptions([mode,'--database',database,'--salon',salonId,'--check'],process.env)
+  const dev=mode==='--dev'
+  if(dev)check(salonId==='1'&&process.env.W33_CONFIRM==='ONE_DEV_BOOKING'&&
+    (process.env.WHATSAPP_WEBHOOK_MODE||'disabled')==='disabled'&&process.env.WHATSAPP_DISPATCH_MODE!=='pilot')
+  const requestId=dev?demoKey:context.requestId
+  check(typeof requestId==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(requestId))
+  const sender=dev?'12025550173':context.sender
+  check(typeof sender==='string'&&/^[1-9]\d{6,14}$/.test(sender))
+  check(snapshot.salonId===salonId)
+  await db.query('BEGIN READ WRITE')
+  try{
+    await db.query("SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='8s'")
+    const r=(await db.query('SELECT current_database() n,current_schema() s,host(inet_server_addr()) ip')).rows[0]
+    check(r.n===database&&r.s==='public'&&['127.0.0.1','::1'].includes(r.ip))
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[salonId+'/'+requestId])
+    const clock=async()=>Number((await db.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint n')).rows[0].n)
+    const v=confirmOffer(snapshot,result,await clock())
+    const hash=createHash('sha256').update(JSON.stringify([v,sender])).digest('hex')
+    const old=(await db.query('SELECT appointment_id,fingerprint FROM wa_booking_receipts WHERE salon_id=$1 AND request_id=$2',[salonId,requestId])).rows[0]
+    if(old){
+      check(old.fingerprint===hash,'KEY_USED')
+      await db.query('ROLLBACK')
+      return {state:'duplicate',appointment_id:old.appointment_id,booking_actions:0}
+    }
+    const salon=(await db.query('SELECT timezone FROM salons WHERE id=$1 AND active FOR SHARE',[salonId])).rows[0]
+    check(salon?.timezone===v.timezone,'CHANGED')
+    check(!(await db.query(`SELECT 1 FROM whatsapp_appointment_plans WHERE salon_id=$1 AND enabled
+      UNION ALL SELECT 1 FROM wa_dispatch_policy WHERE salon_id=$1 AND enabled`,[salonId])).rowCount,'ACTIVE_POLICY')
+    const emp=(await db.query('SELECT name FROM employees WHERE salon_id=$1 AND id=$2 AND active FOR UPDATE',[salonId,v.employeeId])).rows[0]
+    check(emp&&clean(emp.name)===v.employee,'CHANGED')
+    const srv=(await db.query(`SELECT s.name,s.price_cents,s.default_duration_minutes FROM services s
+      JOIN employee_services q ON q.service_id=s.id AND q.salon_id=s.salon_id
+      WHERE s.salon_id=$1 AND s.id=$2 AND q.employee_id=$3 AND s.active FOR SHARE OF s,q`,[salonId,v.serviceId,v.employeeId])).rows[0]
+    check(srv&&clean(srv.name)===v.name&&Number(srv.price_cents)===v.price&&Number(srv.default_duration_minutes)===v.minutes,'CHANGED')
+    const date=new Intl.DateTimeFormat('sv-SE',{timeZone:v.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(v.start)
+    const {data}=await getAvailabilityDayContext({employeeId:v.employeeId,serviceId:v.serviceId,date},db)
+    check(data?.availableSlots.some(time=>zonedDateTimeToUtc({date,time,timeZone:v.timezone}).getTime()===v.start),'UNAVAILABLE')
+    const clients=(await db.query(`SELECT id,active,name FROM clients WHERE salon_id=$1
+      AND ltrim(btrim(phone_normalized),'+')=$2 FOR UPDATE`,[salonId,sender])).rows
+    if(dev){
+      check(clients.length===0,'TEST_PHONE_IN_USE')
+      clients.push((await db.query(`INSERT INTO clients(salon_id,name,phone_country_code,phone_number,phone_normalized)
+        VALUES($1,$2,'+1','2025550173','+12025550173') RETURNING id,active`,[salonId,demoName])).rows[0])
+    }
+    check(clients.length===1&&clients[0].active&&validId(String(clients[0].id)),'CLIENT')
+    const booked=await insertWhatsAppVisit({salon_id:salonId,employee_id:v.employeeId,service_id:v.serviceId,
+      client_id:clients[0].id,starts_at:new Date(v.start).toISOString(),recipient_type:'person'},db)
+    check(booked.data?.source==='whatsapp'&&booked.data.status==='confirmed','UNAVAILABLE')
+    confirmOffer(snapshot,result,await clock())
+    await db.query(`INSERT INTO wa_booking_receipts(salon_id,request_id,fingerprint,appointment_id)
+      VALUES($1,$2,$3,$4)`,[salonId,requestId,hash,booked.data.id])
+    await db.query('COMMIT')
+    return {state:'confirmed',appointment_id:booked.data.id,booking_actions:1}
+  }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}
+}
