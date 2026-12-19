@@ -1,3 +1,4 @@
+import {fullName} from './bookingIdentity.js'
 import {createHash} from 'node:crypto'
 import {inspectionOptions} from './inboxInspection.js'
 import {insertWhatsAppVisit} from '../services/appointmentService.js'
@@ -48,7 +49,8 @@ export async function commitBooking(db,context,snapshot,result){
     await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[salonId+'/'+requestId])
     const clock=async()=>Number((await db.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint n')).rows[0].n)
     const v=confirmOffer(snapshot,result,await clock())
-    const hash=createHash('sha256').update(JSON.stringify([v,sender])).digest('hex')
+    const details=nested?snapshot.details:null
+    const hash=createHash('sha256').update(JSON.stringify(details?[v,sender,context.clientId,details]:[v,sender])).digest('hex')
     const old=(await db.query('SELECT appointment_id,fingerprint FROM wa_booking_receipts WHERE salon_id=$1 AND request_id=$2',[salonId,requestId])).rows[0]
     if(old){
       check(old.fingerprint===hash,'KEY_USED')
@@ -68,21 +70,42 @@ export async function commitBooking(db,context,snapshot,result){
     const date=new Intl.DateTimeFormat('sv-SE',{timeZone:v.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(v.start)
     const {data}=await getAvailabilityDayContext({employeeId:v.employeeId,serviceId:v.serviceId,date},db)
     check(data?.availableSlots.some(time=>zonedDateTimeToUtc({date,time,timeZone:v.timezone}).getTime()===v.start),'UNAVAILABLE')
+    if(nested){
+      const setup=(await db.query('SELECT business_type FROM salon_setup WHERE salon_id=$1 FOR SHARE',[salonId])).rows[0]
+      check((setup?.business_type??null)===context.business,'CHANGED')
+      check(context.business!=='grooming'||details?.type==='pet','CLIENT')
+      if(context.clientId===null){
+        check(/^120255501[0-9]{2}$/.test(sender)&&details?.type==='person'&&details.name&&fullName(details.name)===details.name,'CLIENT')
+        // Local synthetic TEST only. Serialize creation with ordinary client writes.
+        await db.query('LOCK TABLE clients IN SHARE ROW EXCLUSIVE MODE')
+      }
+    }
     const clients=(await db.query(`SELECT id,active,name FROM clients WHERE salon_id=$1
       AND ltrim(btrim(phone_normalized),'+')=$2 FOR UPDATE`,[salonId,sender])).rows
+    if(nested&&context.clientId===null){
+      check(clients.length===0,'CLIENT')
+      clients.push((await db.query(`INSERT INTO clients(salon_id,name,phone_country_code,phone_number,phone_normalized)
+        VALUES($1,$2,'+1',$3,$4) RETURNING id,active`,[salonId,details.name,sender.slice(1),'+'+sender])).rows[0])
+    }
     if(dev){
       check(clients.length===0,'TEST_PHONE_IN_USE')
       clients.push((await db.query(`INSERT INTO clients(salon_id,name,phone_country_code,phone_number,phone_normalized)
         VALUES($1,$2,'+1','2025550173','+12025550173') RETURNING id,active`,[salonId,demoName])).rows[0])
     }
     check(clients.length===1&&clients[0].active&&validId(String(clients[0].id)),'CLIENT')
-    if(nested)check(String(clients[0].id)===context.clientId,'CLIENT')
+    if(nested&&context.clientId!==null)check(String(clients[0].id)===context.clientId,'CLIENT')
+    if(details?.type==='pet'){
+      check(['grooming','mixed'].includes(context.business)&&validId(details.id),'CLIENT')
+      const pet=(await db.query(`SELECT name,revision FROM client_pets
+        WHERE id=$1 AND salon_id=$2 AND client_id=$3 AND active FOR SHARE`,[details.id,salonId,clients[0].id])).rows[0]
+      check(pet&&pet.name===details.name&&pet.revision===details.revision,'CHANGED')
+    }
     if(scope){
       check(context.clientId===String(clients[0].id))
       await checkTurn(db,scope,context)
     }
     const booked=await insertWhatsAppVisit({salon_id:salonId,employee_id:v.employeeId,service_id:v.serviceId,
-      client_id:clients[0].id,starts_at:new Date(v.start).toISOString(),recipient_type:'person'},db)
+      client_id:clients[0].id,starts_at:new Date(v.start).toISOString(),recipient_type:details?.type??'person',pet_id:details?.type==='pet'?details.id:null},db)
     check(booked.data?.source==='whatsapp'&&booked.data.status==='confirmed','UNAVAILABLE')
     confirmOffer(snapshot,result,await clock())
     await db.query(`INSERT INTO wa_booking_receipts(salon_id,request_id,fingerprint,appointment_id)

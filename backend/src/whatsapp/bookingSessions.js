@@ -1,6 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import {inspectionOptions} from './inboxInspection.js'
 import {limits} from './bookingConversation.js'
+import {identityFlow} from './bookingIdentity.js'
 import {preview} from './bookingLanguage.js'
 import {catalog,offers} from './bookingCatalog.js'
 import {commitBooking} from './bookingCommit.js'
@@ -76,15 +77,23 @@ async function nextEvent(db,{database,salonId,bindingId,language='hr',simulateUn
   const clients=(await db.query(`SELECT id::text,active FROM clients WHERE salon_id=$1
     AND ltrim(btrim(phone_normalized),'+')=$2 FOR SHARE`,[salonId,sender])).rows
   const saved=session?.snapshot
-  if(clients.length!==1||!clients[0].active||(saved&&saved.clientId!==clients[0].id))return stop()
-  const clientId=clients[0].id
+  const lang=saved?.language??language
+  const handoff=async()=>{
+    if(session)await db.query("UPDATE wa_sessions SET state='closed',snapshot=NULL WHERE id=$1",[session.id])
+    return record('simulated',session?.id,lang==='en'?'Please contact the salon.':'Javite se salonu.')
+  }
+  if(clients.length>1||clients[0]?.active===false)return handoff()
+  const clientId=clients[0]?.id??null
+  const business=(await one('SELECT business_type FROM salon_setup WHERE salon_id=$1 FOR SHARE',[salonId]))?.business_type??null
+  if(saved&&(saved.clientId!==clientId||saved.business!==business))return handoff()
+  if(!clientId&&business==='grooming')return handoff()
+  const identity=await identityFlow(db,salonId,clientId,business,lang)
   const {timezone,groups}=await catalog(db,salonId)
   if(saved&&saved.timezone!==timezone)return stop()
   const employees=(await db.query(`SELECT e.id::text,e.name,ARRAY(SELECT q.service_id::text FROM employee_services q
     WHERE q.employee_id=e.id AND q.salon_id=e.salon_id) AS services FROM employees e WHERE e.salon_id=$1 AND e.active`,[salonId])).rows
   const id=session?.id??randomUUID(),code=saved?.code??String(randomInt(100000,1000000))
-  const lang=saved?.language??language
-  const ask=preview({groups,employees,timezone,language:lang,now:()=>now,pilot:{code},
+  const ask=preview({identity,groups,employees,timezone,language:lang,now:()=>now,pilot:{code},
     durable:true,resume:saved?.conversation,find:async(item,time,filter)=>{
       const data=await offers(db,salonId,item,time,filter.employee??null,filter)
       if(data.timezone!==timezone)throw Error('ZONE_CHANGED')
@@ -101,20 +110,20 @@ async function nextEvent(db,{database,salonId,bindingId,language='hr',simulateUn
     const snapshot={...result.confirmation,salonId},slot=snapshot.service.slots[0]
     await db.query('SAVEPOINT booking')
     try{
-      await commitBooking(db,{mode:'--test',database,salonId,sender,clientId,requestId:id,inTransaction:true},
+      await commitBooking(db,{mode:'--test',database,salonId,sender,clientId,business,requestId:id,inTransaction:true},
         snapshot,{phase:'proposal',proposal:{salonId,serviceId:snapshot.service.id,
           employeeId:slot.employeeId,startsAt:new Date(slot.start).toISOString()}})
       state='confirmed'
       booked=true
       message=lang==='en'?'Test booking confirmed.':'Testna rezervacija potvrđena.'
     }catch(error){
-      if(!['CHANGED','EXPIRED','SLOT','UNAVAILABLE','CLIENT','ACTIVE_POLICY'].includes(error.message))throw error
+      if(!['23P01','23505','PET_INACTIVE','PET_NOT_FOUND','PET_BUSINESS_DISABLED','APPOINTMENT_PET_REQUIRED'].includes(error.code)&&!['CHANGED','EXPIRED','SLOT','UNAVAILABLE','CLIENT','ACTIVE_POLICY'].includes(error.message))throw error
       await db.query('ROLLBACK TO SAVEPOINT booking')
       message=lang==='en'?'Not booked. Contact the salon.':'Termin nije rezerviran. Javite se salonu.'
     }
   }
   if(simulateUnknown&&!booked)state='uncertain'
-  const snapshot=state==='open'?{clientId,timezone,language:lang,code,conversation:result.snapshot}:null
+  const snapshot=state==='open'?{clientId,business,timezone,language:lang,code,conversation:result.snapshot}:null
   await db.query(`INSERT INTO wa_sessions(salon_id,binding_id,contact_key,id,state,snapshot,turns,expires_at)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8)
     ON CONFLICT(id) DO UPDATE SET state=excluded.state,snapshot=excluded.snapshot,

@@ -2,7 +2,7 @@
 
 Ažurirano 19. prosinca 2026. · Opcija A · development 665c958
 
-**Trenutačno je pripremljen W4.1 za lokalni prihvat.** W3.5 je prihvaćen u kontroliranim uvjetima na stagingu. Jedan razgovor s postojećim kontaktom završio je jednim potvrđenim terminom. Stalna automatizacija i javna aktivacija ostaju isključene.
+**W4.1 je prihvaćen na stagingu (888e657). W4.2 je pripremljen za lokalni prihvat.** W3.5 je prihvaćen u kontroliranim uvjetima na stagingu. Jedan razgovor s postojećim kontaktom završio je jednim potvrđenim terminom. Stalna automatizacija i javna aktivacija ostaju isključene.
 
 Mjerodavni su ovaj sažetak, odjeljak W4 i redoslijed iz odjeljka 12. Ranije bilješke o redoslijedu i otvorenim stavkama opisuju vrijeme nastanka pojedinih paketa. Promjenu opsega treba dogovoriti prije dodavanja obvezne faze.
 

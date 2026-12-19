@@ -10,6 +10,8 @@ const dayAt=(start,n)=>new Date(start+n*86400000).toISOString().slice(0,10)
 export function understand(text,employees,timezone,now){
   if(typeof text!=='string'||text.length>200||/[\p{C}]/u.test(text))return {end:true}
   let q=fold(text.replace(/(\d{1,2})[:.](\d{2})(?!\d)/g,'$1m$2')).replace(/\bblow dry\b/g,'blowdry')
+  q=q.replace(/^(?:dobar dan |pozdrav |bok )?(?:zeljela bih|zelio bih|htjela bih|htio bih|mogu li|molim vas) (?:se )?(?:naruciti|narucit|rezervirati|dogovoriti) (?:se )?(?:termin )?(?:za |na )?/,'')
+    .replace(/^(?:i would like to|i d like to|could i|can i) (?:book|schedule) (?:an appointment for |a )?/,'')
   if(/^(stop|odjava|unsubscribe|odustani|ne|no|cancel|quit|prekini)$/.test(q))return {end:true}
   if(/^(pomoc|help|salon|agent|osoba|human)$/.test(q))return {help:true}
   if(/^(dalje|more|later|another time|(?:moze )?(?:neki )?(?:drugi termin|kasnije))$/.test(q))return {more:true}
@@ -77,21 +79,21 @@ export function understand(text,employees,timezone,now){
 }
 
 // One caller-owned session. Suggestions never authorize a booking.
-export function preview({groups,employees,timezone,language,find,now=Date.now,pilot=null,durable=false,resume=null}){
+export function preview({groups,employees,timezone,language,find,now=Date.now,pilot=null,durable=false,resume=null,identity=null}){
   const t=(hr,en)=>language==='en'?en:hr
   const fmt=new Intl.DateTimeFormat(language==='en'?'en-GB':'hr-HR',{timeZone:timezone,dateStyle:'short',timeStyle:'short'})
   const handoff=t('Za nastavak se javite salonu.','Please contact the salon.')
   let pendingPrice=false,last=now(),turns=0,misses=0,done=false,items=[],selected,slots=[],chosen,filter={}
-  let issued
+  let issued,details
   if(durable&&resume){
-    ({pendingPrice,last,turns,misses,items,selected,slots,chosen,filter,issued}=structuredClone(resume))
+    ({pendingPrice,last,turns,misses,items,selected,slots,chosen,filter,issued,details}=structuredClone(resume))
   }
   const prompt=durable?t('Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE','Confirm test booking? YES '+pilot.code+' / NO'):pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
   function reply(message,finish=false){
     done=finish||turns>=limits.replies
     const result={done,message:done&&!finish?handoff:message}
     if(durable&&!done)result.snapshot=structuredClone({
-      pendingPrice,last,turns,misses,items:items.slice(0,limits.options),selected,slots,chosen,filter,issued
+      pendingPrice,last,turns,misses,items:items.slice(0,limits.options),selected,slots,chosen,filter,issued,details
     })
     return result
   }
@@ -123,10 +125,18 @@ export function preview({groups,employees,timezone,language,find,now=Date.now,pi
     const q=understand(text,employees,timezone,time)
     if(q.end)return reply(t('Prekinuto.','Stopped.'),true)
     if(q.help)return reply(handoff,true)
+    if(chosen&&identity&&!details){
+      if(turns>=limits.replies||time-issued>=limits.idleMs)return reply(handoff,true)
+      details=await identity.resolve(text)
+      if(!details)return miss(identity.prompt)
+      const who=details.type==='pet'?t('Ljubimac','Pet')+' · '+details.name:
+        details.name?t('Novi klijent','New client')+' · '+details.name:t('Za osobu','Personal appointment')
+      return reply(displayService(selected,language)+'\n'+label(chosen)+'\n'+who+'\n'+prompt)
+    }
     if(chosen&&pilot){
       if(text.trim().toUpperCase()!==(durable&&language==='en'?'YES ':'DA ')+pilot.code)return miss(prompt)
       done=true
-      return {done:true,confirmation:{issued,service:{...selected,slots:[chosen]},timezone}}
+      return {done:true,confirmation:{issued,service:{...selected,slots:[chosen]},timezone,...(details?{details}:{})}}
     }
     if(chosen){
       if(!/^(da|yes)$/i.test(text.trim()))return miss(prompt)
@@ -138,7 +148,9 @@ export function preview({groups,employees,timezone,language,find,now=Date.now,pi
     if(n>=0&&slots.length){
       if(!slots[n])return miss(t('Odaberite ponuđeni broj.','Choose a listed number.'))
       if(pilot&&turns>=limits.replies)return reply(handoff,true)
+      if(identity&&turns+2>limits.replies)return reply(handoff,true)
       chosen=slots[n]
+      if(identity)return reply(identity.prompt)
       return reply(displayService(selected,language)+'\n'+label(chosen)+'\n'+prompt)
     }
     if(q.any||q.anytime){
