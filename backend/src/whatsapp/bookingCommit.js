@@ -23,10 +23,13 @@ export function confirmOffer(snapshot,result,now){
     name:service.name,price:service.price,minutes:service.minutes,start:slot.start}
 }
 
-// Local only. Never accept scope, snapshot or sender from an HTTP request.
+import {pilotScope,checkTurn} from './pilotScope.js'
+// Local or explicitly armed staging pilot. Never accept scope, snapshot or sender from an HTTP request.
 export async function commitBooking(db,context,snapshot,result){
   const {mode,database,salonId}=context
-  check(['--dev','--test'].includes(mode))
+  const live=mode==='--staging'
+  const scope=live?pilotScope(process.env):(mode==='--test'&&context.confirming?context:null)
+  check(['--dev','--test'].includes(mode)||(live&&context.confirming===true&&scope.salonId===salonId&&context.sender===scope.sender))
   inspectionOptions([mode,'--database',database,'--salon',salonId,'--check'],process.env)
   const dev=mode==='--dev'
   if(dev)check(salonId==='1'&&process.env.W33_CONFIRM==='ONE_DEV_BOOKING'&&
@@ -40,7 +43,7 @@ export async function commitBooking(db,context,snapshot,result){
   try{
     await db.query("SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='8s'")
     const r=(await db.query('SELECT current_database() n,current_schema() s,host(inet_server_addr()) ip')).rows[0]
-    check(r.n===database&&r.s==='public'&&['127.0.0.1','::1'].includes(r.ip))
+    check(r.n===database&&r.s==='public'&&(live||['127.0.0.1','::1'].includes(r.ip)))
     await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[salonId+'/'+requestId])
     const clock=async()=>Number((await db.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint n')).rows[0].n)
     const v=confirmOffer(snapshot,result,await clock())
@@ -72,12 +75,17 @@ export async function commitBooking(db,context,snapshot,result){
         VALUES($1,$2,'+1','2025550173','+12025550173') RETURNING id,active`,[salonId,demoName])).rows[0])
     }
     check(clients.length===1&&clients[0].active&&validId(String(clients[0].id)),'CLIENT')
+    if(scope){
+      check(context.clientId===String(clients[0].id))
+      await checkTurn(db,scope,context)
+    }
     const booked=await insertWhatsAppVisit({salon_id:salonId,employee_id:v.employeeId,service_id:v.serviceId,
       client_id:clients[0].id,starts_at:new Date(v.start).toISOString(),recipient_type:'person'},db)
     check(booked.data?.source==='whatsapp'&&booked.data.status==='confirmed','UNAVAILABLE')
     confirmOffer(snapshot,result,await clock())
     await db.query(`INSERT INTO wa_booking_receipts(salon_id,request_id,fingerprint,appointment_id)
       VALUES($1,$2,$3,$4)`,[salonId,requestId,hash,booked.data.id])
+    if(scope)await checkTurn(db,scope,context)
     await db.query('COMMIT')
     return {state:'confirmed',appointment_id:booked.data.id,booking_actions:1}
   }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}

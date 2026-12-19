@@ -232,6 +232,10 @@
     {
       "file": "1798243200000_whatsapp-booking-receipts.js",
       "sha256": "e33db2f367019ace1ee420f7221d56b916d8a950e47bb2a40fa363b75cd1d8bb"
+    },
+    {
+      "file": "1798329600000_whatsapp-booking-pilot.js",
+      "sha256": "7eeecf43e8eb4824f59fefa2e8e782209b06145f421efde56c78091398bee1ea"
     }
   ]
 }

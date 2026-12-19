@@ -77,11 +77,13 @@ export function understand(text,employees,timezone,now){
 }
 
 // One caller-owned session. Suggestions never authorize a booking.
-export function preview({groups,employees,timezone,language,find,now=Date.now}){
+export function preview({groups,employees,timezone,language,find,now=Date.now,pilot=null}){
   const t=(hr,en)=>language==='en'?en:hr
   const fmt=new Intl.DateTimeFormat(language==='en'?'en-GB':'hr-HR',{timeZone:timezone,dateStyle:'short',timeStyle:'short'})
   const handoff=t('Za nastavak se javite salonu.','Please contact the salon.')
   let pendingPrice=false,last=now(),turns=0,misses=0,done=false,items=[],selected,slots=[],chosen,filter={}
+  let issued
+  const prompt=pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
   function reply(message,finish=false){
     done=finish||turns>=limits.replies
     return {done,message:done&&!finish?handoff:message}
@@ -114,8 +116,13 @@ export function preview({groups,employees,timezone,language,find,now=Date.now}){
     const q=understand(text,employees,timezone,time)
     if(q.end)return reply(t('Prekinuto.','Stopped.'),true)
     if(q.help)return reply(handoff,true)
+    if(chosen&&pilot){
+      if(text.trim().toUpperCase()!=='DA '+pilot.code)return miss(prompt)
+      done=true
+      return {done:true,confirmation:{issued,service:{...selected,slots:[chosen]},timezone}}
+    }
     if(chosen){
-      if(!/^(da|yes)$/i.test(text.trim()))return miss(t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO'))
+      if(!/^(da|yes)$/i.test(text.trim()))return miss(prompt)
       return reply(t('Pregled završen. Termin nije rezerviran.','Preview complete. No booking made.'),true)
     }
     if(q.staffError){pendingPrice=false;slots=[];items=[];selected=null;filter={};return miss(t('Provjerite ime zaposlenika i dodajte prezime.','Check the employee name and include the surname.'))}
@@ -123,8 +130,9 @@ export function preview({groups,employees,timezone,language,find,now=Date.now}){
     const n=/^[123]$/.test(text.trim())?Number(text.trim())-1:-1
     if(n>=0&&slots.length){
       if(!slots[n])return miss(t('Odaberite ponuđeni broj.','Choose a listed number.'))
+      if(pilot&&turns>=limits.replies)return reply(handoff,true)
       chosen=slots[n]
-      return reply(displayService(selected,language)+'\n'+label(chosen)+t('\nPotvrda pregleda? DA / NE','\nConfirm preview? YES / NO'))
+      return reply(displayService(selected,language)+'\n'+label(chosen)+'\n'+prompt)
     }
     if(q.any||q.anytime){
       if(!selected)return miss(t('Koju uslugu želite?','Which service?'))
@@ -166,6 +174,7 @@ export function preview({groups,employees,timezone,language,find,now=Date.now}){
       if(!selected&&items.length)return reply(t('Odaberite uslugu','Choose a service')+'\n'+list()+(items.length>3?t('\nIli precizirajte naziv.','\nOr refine the name.'):''))
       if(!selected){pendingPrice=q.price;return reply(t('Koju uslugu želite?','Which service?'))}
     }
+    issued=time
     slots=(await find(selected,time,{...filter})).slice(0,3)
     if(!slots.length)return unavailable()
     return reply(displayService(selected,language)+'\n'+slots.map((s,i)=>(i+1)+'. '+label(s)).join('\n'))
