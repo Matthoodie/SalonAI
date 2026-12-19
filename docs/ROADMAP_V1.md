@@ -1,8 +1,11 @@
 # ZRIHTAN — roadmap do javne V1
 
-Ažurirano: 6. prosinca 2026.
-Potvrđena polazna verzija: development 79d536e.
-Aktualni paket: L2 - tehnicke provjere PASS; zavrsno spremanje rezultata. Sljedece: W0.
+Ažurirano 19. prosinca 2026. · Opcija A · development 665c958
+
+**Trenutačno je pripremljen W4.1 za lokalni prihvat.** W3.5 je prihvaćen u kontroliranim uvjetima na stagingu. Jedan razgovor s postojećim kontaktom završio je jednim potvrđenim terminom. Stalna automatizacija i javna aktivacija ostaju isključene.
+
+Mjerodavni su ovaj sažetak, odjeljak W4 i redoslijed iz odjeljka 12. Ranije bilješke o redoslijedu i otvorenim stavkama opisuju vrijeme nastanka pojedinih paketa. Promjenu opsega treba dogovoriti prije dodavanja obvezne faze.
+
 I1 staging i L1 online preview prihvaćeni. L2 kod za izdanja i prihvat potvrđen na stagingu; prihvat je isključen.
 Aktualni sažetak L2 niže ima prednost pred povijesnim bilješkama; javna pravna/poslovna aktivacija nije odobrena.
 I1 tehnički staging prihvat potvrđen; zapis HOSTING_I1_ACCEPTANCE.md, commit bf937ae.
@@ -60,7 +63,7 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
   izostanak isplate ne tretirati kao automatsku pravnu dozvolu.
 - Prije uporabe stvarnih podataka odrediti ugovornu stranu, ovlasti i obveze obrade.
 
-## 4. Podrška — prvi sljedeći razvojni blok
+## 4. Podrška — razvojni zapisi
 
 ### S1A — ugovor prijave i validacija (ZAVRŠENO, 9623fcf)
 - Kategorije help/bug/idea, naslov 5–160 i opis 20–5000 Unicode znakova.
@@ -198,20 +201,22 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 
 ## 6. WhatsApp i dogovoreni AI
 
-### W0 — odluke i testno okruženje (PLAN)
+Kontrolirani opseg W0–W3 završava prihvatom W3.5. Izvorni ciljevi u nastavku uključuju i kasnije mogućnosti. Produkcijska odobrenja, grooming u razgovoru i AI nisu potvrđeni tim testom.
+
+### W0 — odluke i testno okruženje (izvorni opseg)
 - Meta testni resursi za slanje/primanje; osobni broj može biti samo testni primatelj.
 - Produkcijski pošiljatelj je identificirani salon; zajednički broj za sve salone nije prešutna pretpostavka.
 - Izbor direct Cloud API ili posrednika prema povezivanju više salona, trošku i održavanju.
 - Provjera uvjeta dobavljača, povezivanja/odvajanja broja, ovlasti aplikacije i potrebnih odobrenja.
 
-### W1 — komunikacijska podloga (PLAN)
+### W1 — komunikacijska podloga (izvorni opseg)
 - Evidencija dopuštenja za kontakt, svrhe/kategorije poruka, jezika primatelja i odjave.
 - Jezik poruke klijenta odvojen je od jezika korisnika aplikacije.
 - Tajne na serveru, izolacija salona, trajni red poruka, ključevi protiv duplikata,
   pokušaji uz ograničenja i kontrola troška; validacija potpisa webhookova.
 - Neizvjestan ishod slanja ne ponavljati slijepo; evidentirati i razriješiti status.
 
-### W2 — obavijesti i podsjetnici (PLAN)
+### W2 — obavijesti i podsjetnici (izvorni opseg)
 - Potvrda, promjena, otkazivanje i jedan dogovoreni podsjetnik.
 - U trenutku slanja ponovno provjeriti stanje termina, salon, primatelja i dopuštenje.
 - Reschedule/otkazivanje uklanja zastarjele podsjetnike; vremenska zona salona.
@@ -219,7 +224,7 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 - Evidencija queued/sent/delivered/failed; ne tvrditi da je isporučeno na sam API accept.
 - Isključivanje funkcije i ograničeni pilot; simulirane pogreške, dupli webhookovi i prekidi.
 
-### W3 — vođena rezervacija i AI (PLAN)
+### W3 — vođena rezervacija i AI (izvorni opseg)
 - Najprije deterministički tok: usluga, zaposlenik/raspoloživost, vlasnik i ljubimac.
 - Izričita potvrda sažetka prije rezervacije, ponovna provjera kroz postojeći booking servis.
 - AI tumači namjeru i predlaže strukturirani nacrt; ne određuje slobodna vremena sam.
@@ -227,6 +232,16 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 - Identifikacija klijenta, privatnost povijesti, ograničenja tokena/troškova i predaja salonu.
 - Prihvatiti definiran minimalni opseg prije javnog obećanja AI rezerviranja.
 - n8n je opcionalna orkestracija, ne autoritet za termine i ne obavezna nova ovisnost.
+
+### W4 — dogovoreni završetak WhatsApp cjeline
+
+| Paket | Opseg | Uvjet za završetak |
+| --- | --- | --- |
+| W4.1 | Trajno stanje i automatska obrada testnih poruka | Nastavak nakon prekida, izolacija kontakata i salona, kontrola isteka, odjave i duplikata. Simulirana dostava u TEST bazi. |
+| W4.2 | Postojeći i novi klijenti, prirodni upiti i grooming | Jednoznačan odabir klijenta, usluge i po potrebi ljubimca. Nejasnoće preuzima salon. |
+| W4.3 | Povezivanje salona, ovlasti, uključivanje, isključivanje i isporuka | Provjerena dostava u kontroliranim uvjetima, oporavak, ograničenja i zaustavljanje obrade po salonu. Stvarna aktivacija zahtijeva zasebnu odluku. |
+
+Zatim slijedi M1. Promjene i otkazivanja iz razgovora, napredni AI i distribucija kroz trgovine ostaju izvan obveznog opsega V1. R1/R2 provjeravaju spremnost prije besplatnog pilota sa salonima.
 
 ## 7. Mobilni prikaz i PWA
 
@@ -315,9 +330,11 @@ Javna pilot stranica nije obećanje da su sve planirane funkcije dostupne.
 
 ## 12. Redoslijed i sljedeći korak
 
-S1A → S1B → S2 → S3 → I1/L1/L2 → W0/W1/W2/W3 → M1/M2 → R1/R2 → pilot → B0/B1/B2.
+S1A → S1B → S2 → S3 → I1/L1/L2 → W0/W1/W2/W3 → W4.1/W4.2/W4.3 → M1/M2 → R1/R2 → pilot → B0/B1/B2.
 Domena, pravne odluke, landing sadržaj i plan billing-a mogu se pripremati paralelno.
 M3/store distribucija je zasebna grana nakon mobilne provjere i ne blokira web/PWA V1.
+
+### Povijesni zapisi prije opcije A
 
 S3D-A: korisnik potvrdio TEST/DEV migracije i held događaj; commit 736b3ef.
 S3D-B1: 19/19 testova, commit ae3ed5b; zasebna Resend testna poruka stigla u Gmail.

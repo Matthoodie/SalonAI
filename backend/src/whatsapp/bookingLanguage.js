@@ -77,16 +77,23 @@ export function understand(text,employees,timezone,now){
 }
 
 // One caller-owned session. Suggestions never authorize a booking.
-export function preview({groups,employees,timezone,language,find,now=Date.now,pilot=null}){
+export function preview({groups,employees,timezone,language,find,now=Date.now,pilot=null,durable=false,resume=null}){
   const t=(hr,en)=>language==='en'?en:hr
   const fmt=new Intl.DateTimeFormat(language==='en'?'en-GB':'hr-HR',{timeZone:timezone,dateStyle:'short',timeStyle:'short'})
   const handoff=t('Za nastavak se javite salonu.','Please contact the salon.')
   let pendingPrice=false,last=now(),turns=0,misses=0,done=false,items=[],selected,slots=[],chosen,filter={}
   let issued
-  const prompt=pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
+  if(durable&&resume){
+    ({pendingPrice,last,turns,misses,items,selected,slots,chosen,filter,issued}=structuredClone(resume))
+  }
+  const prompt=durable?t('Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE','Confirm test booking? YES '+pilot.code+' / NO'):pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
   function reply(message,finish=false){
     done=finish||turns>=limits.replies
-    return {done,message:done&&!finish?handoff:message}
+    const result={done,message:done&&!finish?handoff:message}
+    if(durable&&!done)result.snapshot=structuredClone({
+      pendingPrice,last,turns,misses,items:items.slice(0,limits.options),selected,slots,chosen,filter,issued
+    })
+    return result
   }
   function miss(message){
     if(++misses>=limits.misses)return reply(handoff,true)
@@ -117,7 +124,7 @@ export function preview({groups,employees,timezone,language,find,now=Date.now,pi
     if(q.end)return reply(t('Prekinuto.','Stopped.'),true)
     if(q.help)return reply(handoff,true)
     if(chosen&&pilot){
-      if(text.trim().toUpperCase()!=='DA '+pilot.code)return miss(prompt)
+      if(text.trim().toUpperCase()!==(durable&&language==='en'?'YES ':'DA ')+pilot.code)return miss(prompt)
       done=true
       return {done:true,confirmation:{issued,service:{...selected,slots:[chosen]},timezone}}
     }

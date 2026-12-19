@@ -39,7 +39,8 @@ export async function commitBooking(db,context,snapshot,result){
   const sender=dev?'12025550173':context.sender
   check(typeof sender==='string'&&/^[1-9]\d{6,14}$/.test(sender))
   check(snapshot.salonId===salonId)
-  await db.query('BEGIN READ WRITE')
+  const nested=mode==='--test'&&context.inTransaction===true
+  if(!nested)await db.query('BEGIN READ WRITE')
   try{
     await db.query("SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='8s'")
     const r=(await db.query('SELECT current_database() n,current_schema() s,host(inet_server_addr()) ip')).rows[0]
@@ -51,7 +52,7 @@ export async function commitBooking(db,context,snapshot,result){
     const old=(await db.query('SELECT appointment_id,fingerprint FROM wa_booking_receipts WHERE salon_id=$1 AND request_id=$2',[salonId,requestId])).rows[0]
     if(old){
       check(old.fingerprint===hash,'KEY_USED')
-      await db.query('ROLLBACK')
+      if(!nested)await db.query('ROLLBACK')
       return {state:'duplicate',appointment_id:old.appointment_id,booking_actions:0}
     }
     const salon=(await db.query('SELECT timezone FROM salons WHERE id=$1 AND active FOR SHARE',[salonId])).rows[0]
@@ -75,6 +76,7 @@ export async function commitBooking(db,context,snapshot,result){
         VALUES($1,$2,'+1','2025550173','+12025550173') RETURNING id,active`,[salonId,demoName])).rows[0])
     }
     check(clients.length===1&&clients[0].active&&validId(String(clients[0].id)),'CLIENT')
+    if(nested)check(String(clients[0].id)===context.clientId,'CLIENT')
     if(scope){
       check(context.clientId===String(clients[0].id))
       await checkTurn(db,scope,context)
@@ -86,7 +88,7 @@ export async function commitBooking(db,context,snapshot,result){
     await db.query(`INSERT INTO wa_booking_receipts(salon_id,request_id,fingerprint,appointment_id)
       VALUES($1,$2,$3,$4)`,[salonId,requestId,hash,booked.data.id])
     if(scope)await checkTurn(db,scope,context)
-    await db.query('COMMIT')
+    if(!nested)await db.query('COMMIT')
     return {state:'confirmed',appointment_id:booked.data.id,booking_actions:1}
-  }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}
+  }catch(e){if(!nested)await db.query('ROLLBACK').catch(()=>{});throw e}
 }

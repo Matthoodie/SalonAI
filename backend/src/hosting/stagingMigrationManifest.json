@@ -236,6 +236,10 @@
     {
       "file": "1798329600000_whatsapp-booking-pilot.js",
       "sha256": "7eeecf43e8eb4824f59fefa2e8e782209b06145f421efde56c78091398bee1ea"
+    },
+    {
+      "file": "1798416000000_whatsapp-conversation-sessions.js",
+      "sha256": "bd059624c3c51d7a42cfee1ad91c4a624f874bfdd3d698e62a35709b252a9789"
     }
   ]
 }
