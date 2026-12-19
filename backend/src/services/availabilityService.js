@@ -262,12 +262,12 @@ export async function getAvailabilityDayContext({
     serviceIds,
     slotIntervalMinutes = 30,
     date,
-}) {
+}, db) {
     if (![15, 30].includes(slotIntervalMinutes)) {
       return { error: { status: 400, code: 'INVALID_SLOT_INTERVAL', message: 'Invalid slot interval.' } }
     }
     const employee =
-        await findEmployeeById(employeeId)
+        await findEmployeeById(employeeId, db)
 
     if (!employee) {
         return {
@@ -296,7 +296,7 @@ export async function getAvailabilityDayContext({
     if (serviceIds !== undefined) {
       const selection = await resolveAppointmentItems({
         service_ids: serviceIds, salon_id: employee.salon_id, employee_id: employeeId,
-      })
+      }, db)
       if (selection.error) return selection
       selectedItems = selection.data.items
       service = {
@@ -306,7 +306,7 @@ export async function getAvailabilityDayContext({
       }
     } else {
         service =
-            await findServiceById(serviceId)
+            await findServiceById(serviceId, db)
 
         if (!service) {
             return {
@@ -348,7 +348,7 @@ export async function getAvailabilityDayContext({
             await findEmployeeServiceQualification(
                 employeeId,
                 serviceId,
-                employee.salon_id
+                employee.salon_id, db
             )
 
         if (!qualification) {
@@ -365,7 +365,7 @@ export async function getAvailabilityDayContext({
     }
 
     const salon =
-        await findSalonById(employee.salon_id)
+        await findSalonById(employee.salon_id, db)
 
     if (!salon) {
         return {
@@ -400,34 +400,42 @@ export async function getAvailabilityDayContext({
         salon.timezone
     )
 
+    // A snapshot uses one checked-out connection. Queue its reads sequentially.
+    async function loadDay(reads) {
+        if (!db) return Promise.all(reads.map(read => read()))
+        const rows = []
+        for (const read of reads) rows.push(await read())
+        return rows
+    }
+
     const [
         workingHours,
         dateOverride,
         timeOff,
         blockedTimes,
         appointments,
-    ] = await Promise.all([
-        findEmployeeWorkingHours(
+    ] = await loadDay([
+        () => findEmployeeWorkingHours(
             employeeId,
-            dayOfWeek
+            dayOfWeek, db
         ),
-        findEmployeeDateOverride(
+        () => findEmployeeDateOverride(
             employeeId,
-            date
+            date, db
         ),
-        findEmployeeTimeOff(
+        () => findEmployeeTimeOff(
             employeeId,
-            date
+            date, db
         ),
-        findEmployeeBlockedTimesForRange(
+        () => findEmployeeBlockedTimesForRange(
             employeeId,
             rangeStart,
-            rangeEnd
+            rangeEnd, db
         ),
-        findEmployeeAppointmentsForRange(
+        () => findEmployeeAppointmentsForRange(
             employeeId,
             rangeStart,
-            rangeEnd
+            rangeEnd, db
         ),
     ])
 

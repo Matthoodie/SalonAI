@@ -3,9 +3,10 @@ import pool from '../database/pool.js'
 export async function findEmployeeBlockedTimesForRange(
   employeeId,
   rangeStart,
-  rangeEnd
+  rangeEnd,
+  db = pool
 ) {
-  const result = await pool.query(
+  const result = await db.query(
     `
       SELECT
         id,
@@ -33,9 +34,10 @@ export async function findEmployeeBlockedTimesForRange(
 export async function findEmployeeAppointmentsForRange(
   employeeId,
   rangeStart,
-  rangeEnd
+  rangeEnd,
+  db = pool
 ) {
-  const result = await pool.query(
+  const result = await db.query(
     `
       SELECT
         id,
@@ -64,9 +66,10 @@ export async function findEmployeeAppointmentsForRange(
 export async function findEmployeeServiceQualification(
   employeeId,
   serviceId,
-  salonId
+  salonId,
+  db = pool
 ) {
-  const result = await pool.query(
+  const result = await db.query(
     `
       SELECT
         employee_id,

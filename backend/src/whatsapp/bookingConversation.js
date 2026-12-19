@@ -2,19 +2,20 @@
 // A proposal is never a reservation. The caller must recheck availability.
 export const limits=Object.freeze({replies:6,misses:2,idleMs:900000,options:3})
 const validId=x=>typeof x==='string'&&/^[1-9][0-9]{0,17}$/.test(x)
-const clean=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=40&&!/[\p{C}\p{Zl}\p{Zp}]/u.test(x)
+const clean=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=160&&!/[\p{C}\p{Zl}\p{Zp}]/u.test(x)
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d').trim().replace(/ +/g,' ')
 const requireInput=ok=>{if(!ok)throw Error('WA_BOOKING_INPUT')}
 const instant=x=>Number.isSafeInteger(x)&&x>=0&&x<8640000000000000
 const unique=a=>new Set(a).size===a.length
 const stop=/^[ \t\r\n]*(stop|odjava|unsubscribe)[ \t\r\n]*$/i
 
-export function createBookingConversation({salonId,bindingId,contactKey,language,timezone,services}){
+export function createBookingConversation({salonId,bindingId,contactKey,language,timezone,services,preselected=false,summary}){
   requireInput(validId(salonId)&&validId(bindingId)&&typeof contactKey==='string'&&/^[a-f0-9]{64}$/.test(contactKey))
   requireInput(['hr','en'].includes(language)&&typeof timezone==='string'&&timezone.length<=80)
+  requireInput(!preselected||(services?.length===1&&typeof summary==='string'&&summary.length<=240&&!/[\p{C}\p{Zl}\p{Zp}]/u.test(summary)))
   const t=(hr,en)=>language==='hr'?hr:en
   const fmt=new Intl.DateTimeFormat(t('hr-HR','en-GB'),{timeZone:timezone,day:'2-digit',month:'2-digit',year:'numeric',
-    hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'})
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
   requireInput(Array.isArray(services)&&services.length<=limits.options)
   const catalog=services.map(s=>{
     requireInput(s&&validId(s.id)&&clean(s.name)&&Array.isArray(s.slots)&&s.slots.length<=100)
@@ -27,7 +28,7 @@ export function createBookingConversation({salonId,bindingId,contactKey,language
   })
   requireInput(unique(catalog.map(s=>s.id))&&unique(catalog.map(s=>normalize(s.name))))
   const seen=new Set()
-  let phase='start',last=null,replies=0,misses=0,service,choices,slot
+  let phase=preselected?'service':'start',last=null,replies=0,misses=0,service,choices,slot
   const silent=reason=>({phase,reason,reply:null})
   const handoff=t('Za nastavak se javite salonu. Termin nije rezerviran.',
     'Please contact the salon to continue. No appointment was booked.')
@@ -41,13 +42,19 @@ export function createBookingConversation({salonId,bindingId,contactKey,language
     return {phase,reply,...(proposal?{proposal}:{})}
   }
   const transfer=()=>answer('handoff',handoff)
-  const label=v=>fmt.format(v.start)+' · '+v.employee
+  const label=v=>{
+    const time=fmt.format(v.start)
+    const ambiguous=[-3600000,3600000].some(offset=>fmt.format(v.start+offset)===time)
+    const suffix=ambiguous?' '+new Intl.DateTimeFormat('en-GB',{timeZone:timezone,timeZoneName:'shortOffset'})
+      .formatToParts(v.start).find(p=>p.type==='timeZoneName').value:''
+    return time+suffix+' · '+v.employee
+  }
   const menu=(a,f)=>a.map((v,i)=>(i+1)+'. '+f(v)).join('\n')
   function miss(){
     if(++misses>=limits.misses)return transfer()
-    return answer(phase,phase==='confirm'?t('Odgovorite DA ili NE.','Reply YES or NO.'):
+    return {...answer(phase,phase==='confirm'?t('Odgovorite DA ili NE.','Reply YES or NO.'):
       phase==='start'?t('Za novi termin napišite TERMIN.','Type BOOK to request an appointment.'):
-      t('Odaberite broj s popisa.','Choose a number from the list.'))
+      t('Odaberite broj s popisa.','Choose a number from the list.')),retry:true}
   }
   return function receive(event,now){
     requireInput(event&&event.salonId===salonId&&event.bindingId===bindingId&&event.contactKey===contactKey&&
@@ -82,13 +89,13 @@ export function createBookingConversation({salonId,bindingId,contactKey,language
       }
       choices=service.slots.filter(v=>v.start>now).slice(0,limits.options)
       if(!choices.length)return transfer()
-      return answer('slot',t('Odaberite termin','Choose a time')+' · '+service.name+'\n'+menu(choices,label))
+      return answer('slot',(preselected?summary+'\n'+t('Odaberite termin','Choose a time'):t('Odaberite termin','Choose a time')+' · '+service.name)+'\n'+menu(choices,label))
     }
     if(phase==='slot'){
       slot=choices[number]
       if(!slot)return miss()
       if(slot.start<=now)return transfer()
-      return answer('confirm',service.name+' · '+label(slot)+'\n'+t('Potvrđujete zahtjev? DA / NE','Confirm request? YES / NO'))
+      return answer('confirm',(preselected?summary+'\n':service.name+' · ')+label(slot)+'\n'+t('Potvrđujete zahtjev? DA / NE','Confirm request? YES / NO'))
     }
     if(!['da','yes'].includes(input))return miss()
     if(slot.start<=now)return transfer()
