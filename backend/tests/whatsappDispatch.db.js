@@ -271,3 +271,191 @@ check('dispatch rechecks disabled preference on queued row',async({db,pool,decid
   await db.query('INSERT INTO wa_notification_preferences(salon_id,confirmation,change,cancellation,reminder,reminder_minutes,version,updated_by) VALUES(1,false,true,true,true,60,1,1)')
   assert.equal((await testDispatch(pool,scope,id,good)).requests,0)
 })
+
+// W2.5 exercises the frontend contract and the mounted settings router.
+// Every scenario uses check()'s disposable PostgreSQL schema. The only HTTP
+// endpoint here is loopback. The provider transport is always injected.
+import express from 'express'
+import {once} from 'node:events'
+import {createSettingsRouter} from '../src/whatsapp/settings.js'
+import {settingsRequest} from '../../frontend/src/api/whatsappSettings.js'
+
+async function withSettings(pool,run){
+  const app=express()
+  app.use(express.json(),(req,res,next)=>{
+    req.currentUser={id:'1'}
+    req.currentSalon={id:'1',active:true}
+    req.currentMembership={userId:'1',salonId:'1',role:'owner',active:true}
+    next()
+  })
+  app.use('/api/salon-setup/whatsapp',createSettingsRouter(pool))
+  const server=app.listen(0,'127.0.0.1')
+  try{
+    await once(server,'listening')
+    const request=(path,options)=>{
+      assert.equal(path,'/api/salon-setup/whatsapp')
+      return fetch('http://127.0.0.1:'+server.address().port+path,{...options,redirect:'error'})
+    }
+    await run(draft=>settingsRequest('1',undefined,draft,request))
+  }finally{
+    server.closeAllConnections()
+    await new Promise(resolve=>server.close(resolve))
+  }
+}
+
+const selected={...prefs,change:true,reminder:true}
+const queued=async(db,kind)=>{
+  const {rows}=await db.query("SELECT id FROM whatsapp_outbox WHERE salon_id=1 AND state='queued' AND kind=$1",[kind])
+  assert.equal(rows.length,1,kind)
+  return rows[0].id
+}
+async function allowDraft(db,id){
+  const d=await appointmentDraft(db,scope,id)
+  assert.equal(d.delivery_authorized,false)
+  await db.query(`INSERT INTO wa_template_approvals VALUES(1,1,$1,$2,$3,true,now()+interval '1 hour')
+    ON CONFLICT(binding_id,template_name,language_code) DO UPDATE SET fingerprint=excluded.fingerprint`,
+    [d.name,d.languageCode,templateFingerprint(scope,d)])
+  return d
+}
+const enableFixturePolicy=db=>db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,5,50000,10000)')
+const moveVisit=db=>db.query(`UPDATE appointments SET starts_at=starts_at+interval '2 hours',
+  updated_at=updated_at+interval '1 second' WHERE id=3`)
+const cancelVisit=db=>db.query(`UPDATE appointments SET status='cancelled',
+  updated_at=updated_at+interval '1 second' WHERE id=3`)
+
+for(const lang of ['hr','en']){
+  check('W2.5 lifecycle '+lang,async({pool,db,decide})=>withSettings(pool,async ui=>{
+    const initial=await ui()
+    assert.equal(initial.preferences.version,0)
+    const saved=await ui(selected)
+    assert.equal(saved.planning_enabled,false)
+    assert.equal(saved.policy_enabled,false)
+    assert.equal(saved.preferences.version,1)
+    await assert.rejects(ui(selected),/stale/)
+    await db.query('UPDATE whatsapp_permission_events SET language=$1',[lang])
+    await setup(db,decide)
+    await enableFixturePolicy(db)
+    const firstReminder=await queued(db,'reminder')
+    assert.equal((await appointmentDraft(db,scope,firstReminder)).language,'en')
+    const calls=[]
+    const transport=async(url,options)=>{
+      calls.push(JSON.parse(options.body))
+      return {status:200,json:async()=>({messages:[{id:'wamid.test'+calls.length}]})}
+    }
+    for(const kind of ['confirmation','change','cancellation']){
+      if(kind==='change'){
+        await moveVisit(db)
+        assert.equal(await appointmentDraft(db,scope,firstReminder),null)
+        assert.notEqual(await queued(db,'reminder'),firstReminder)
+      }
+      if(kind==='cancellation'){
+        await cancelVisit(db)
+        assert.equal((await db.query("SELECT id FROM whatsapp_outbox WHERE state='queued' AND kind='reminder'")).rowCount,0)
+      }
+      const id=await queued(db,kind)
+      assert.equal((await testDispatch(pool,scope,id,transport)).requests,0)
+      const draft=await allowDraft(db,id)
+      assert.equal(draft.kind,kind)
+      assert.equal(draft.language,lang)
+      assert.equal((await testDispatch(pool,scope,id,transport)).state,'accepted')
+      assert.equal((await testDispatch(pool,scope,id,transport)).requests,0)
+      const body=calls.at(-1)
+      assert.equal(body.template.language.code,lang==='hr'?'hr':'en_US')
+      assert.equal(body.template.name,'zrihtan_'+kind+'_v1')
+      assert.deepEqual(body.template.components[0].parameters.map(p=>p.text),draft.values)
+      for(const status of ['delivered','sent','read']){
+        await db.query(`INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
+          VALUES(1,1,$1,repeat('b',64),'status',$2,'1504902988',$3)`,
+          [randomUUID().replaceAll('-','').repeat(2),'wamid.test'+calls.length,{status,recipient_id:'385910000000'}])
+      }
+      const report=await ui()
+      assert.equal(report.used_24h,calls.length)
+      assert.equal(report.reserved_30d_micros,String(calls.length*10000))
+      assert.equal(report.history.find(row=>row.kind===kind).outcome,'read')
+      assert.doesNotMatch(JSON.stringify(report),/38591|wamid|First|Ana|TEST_ONLY/)
+    }
+    assert.equal(calls.length,3)
+    assert.deepEqual((await readSettings(db,'2')).history,[])
+  }))
+}
+
+check('W2.5 reminder crosses due time and uses its own language',async({pool,db,decide})=>withSettings(pool,async ui=>{
+  await ui({...selected,confirmation:false,change:false})
+  await setup(db,decide)
+  await enableFixturePolicy(db)
+  const future=await queued(db,'reminder')
+  await allowDraft(db,future)
+  let calls=0
+  const mock=async(url,opts)=>{
+    calls++
+    assert.equal(JSON.parse(opts.body).template.language.code,'en_US')
+    return good()
+  }
+  assert.equal((await testDispatch(pool,scope,future,mock)).requests,0)
+  await db.query(`UPDATE appointments SET starts_at=clock_timestamp()+interval '60 minutes 2 seconds',
+    updated_at=updated_at+interval '1 second' WHERE id=3`)
+  const current=await queued(db,'reminder')
+  assert.notEqual(current,future)
+  await db.query(`SELECT pg_sleep(least(2.2,greatest(0,extract(epoch from scheduled_at-clock_timestamp()))+0.03))
+    FROM whatsapp_outbox WHERE id=$1`,[current])
+  assert.equal((await testDispatch(pool,scope,current,mock)).state,'accepted')
+  assert.equal((await testDispatch(pool,scope,current,mock)).requests,0)
+  assert.equal(calls,1)
+  await statusEvent(db,'delivered')
+  const result=await ui()
+  assert.equal(result.history[0].language,'en')
+  assert.equal(result.history[0].outcome,'delivered')
+}))
+
+for(const reason of ['STOP','withdraw','switch off','reschedule','contact change','binding revoked','missing approval']){
+  check('W2.5 pending confirmation blocked after '+reason,async({pool,db,decide})=>withSettings(pool,async ui=>{
+    const saved=await ui(selected)
+    const id=await ready(db,decide)
+    if(reason==='STOP')await db.query(`INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
+      VALUES(1,1,repeat('a',64),repeat('b',64),'message','fixture','1504902988','{"type":"text","from":"385910000000","text":{"body":"ODJAVA"}}')`)
+    if(reason==='withdraw')await decide('appointment_updates','withdrawn')
+    if(reason==='switch off')await ui({...saved.preferences,confirmation:false})
+    if(reason==='reschedule')await moveVisit(db)
+    if(reason==='contact change')await db.query("UPDATE clients SET phone_normalized='385920000001' WHERE id=1")
+    if(reason==='binding revoked')await db.query('UPDATE whatsapp_inbox_bindings SET active=false WHERE id=1')
+    if(reason==='missing approval')await db.query('DELETE FROM wa_template_approvals')
+    let calls=0
+    const result=await testDispatch(pool,scope,id,async()=>{calls++;return good()})
+    assert.equal(result.requests,0)
+    assert.equal(calls,0)
+    const state=await ui()
+    assert.equal(state.used_24h,0)
+    assert.equal(state.reserved_30d_micros,'0')
+    assert.deepEqual(state.history,[])
+  }))
+}
+
+for(const limit of ['daily','budget','timeout']){
+  check('W2.5 one reservation after '+limit,async({pool,db,decide})=>withSettings(pool,async ui=>{
+    await ui(selected)
+    const id=await ready(db,decide)
+    if(limit==='daily')await db.query('UPDATE wa_dispatch_policy SET max_24h=1')
+    if(limit==='budget')await db.query('UPDATE wa_dispatch_policy SET budget_30d_micros=10000')
+    let calls=0
+    const transport=async()=>{
+      calls++
+      if(limit==='timeout')throw Error('synthetic timeout')
+      return good()
+    }
+    const result=await testDispatch(pool,scope,id,transport)
+    assert.equal(result.state,limit==='timeout'?'unknown':'accepted')
+    assert.equal((await testDispatch(pool,scope,id,transport)).state,'already_reserved')
+    if(limit!=='timeout'){
+      await moveVisit(db)
+      const changeId=await queued(db,'change')
+      await allowDraft(db,changeId)
+      assert.equal((await testDispatch(pool,scope,changeId,transport)).state,'limit')
+    }
+    assert.equal(calls,1)
+    const summary=await ui()
+    assert.equal(summary.used_24h,1)
+    assert.equal(summary.reserved_30d_micros,'10000')
+    assert.equal(summary.history.length,1)
+    assert.equal(summary.history[0].outcome,result.state)
+  }))
+}
