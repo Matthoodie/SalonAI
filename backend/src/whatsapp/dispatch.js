@@ -69,6 +69,9 @@ async function candidate(db,scope,id){
     JOIN wa_template_approvals t ON t.salon_id=p.salon_id AND t.binding_id=b.id AND t.approved
       AND t.valid_until>clock_timestamp() AND t.template_name=$5 AND t.language_code=$6 AND t.fingerprint=$7
     WHERE q.reason='ready' AND NOT EXISTS (SELECT 1 FROM whatsapp_inbound_opt_outs WHERE salon_id=b.salon_id AND recipient_key IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM wa_notification_preferences f WHERE f.salon_id=o.salon_id
+        AND NOT CASE o.kind WHEN 'confirmation' THEN f.confirmation WHEN 'change' THEN f.change
+          WHEN 'cancellation' THEN f.cancellation WHEN 'reminder' THEN f.reminder ELSE false END)
       AND NOT EXISTS (SELECT 1 FROM whatsapp_outbox_simulations WHERE outbox_id=o.id)`,
       [...eligibilityArgs(scope),id,draft.name,draft.languageCode,fingerprint])
   return row?{...row,to:row.dest,draft,fingerprint}:null

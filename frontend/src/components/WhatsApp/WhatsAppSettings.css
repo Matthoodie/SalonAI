@@ -1,0 +1,13 @@
+.settings-page .wa-settings{background:var(--ui-surface,#fff);border:1px solid var(--ui-line,#d4deed);border-radius:18px;padding:clamp(14px,3vw,26px);margin-bottom:24px;overflow-wrap:anywhere}
+.wa-settings .wa-metrics,.wa-settings .wa-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}
+.wa-settings .wa-metrics>div{border-radius:12px;background:var(--ui-soft,#f1f5f9);padding:12px 16px;font-size:13px}
+.wa-settings .wa-metrics strong{display:block;color:var(--ui-ink,#172339);font-size:16px}
+.wa-settings fieldset{margin:0;padding:0;min-width:0;border:0}
+.wa-settings legend,.wa-settings summary{font-weight:700}
+.wa-settings summary{cursor:pointer}
+.wa-settings .wa-options label{display:flex;align-items:center;gap:10px;padding:10px 0;font-size:14px;color:inherit;cursor:pointer}
+.wa-settings .wa-options input[type=checkbox]{width:19px;height:19px;min-height:19px;flex:none;margin:0;accent-color:#5646dc}
+.wa-settings input[type=number]{display:block;max-width:13rem;margin-top:6px}
+.wa-settings form{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--ui-line,#d4deed)}
+.wa-settings form button[type=submit]{background:#5042ce;border-color:#5042ce;color:#fff}
+.wa-settings p{font-size:14px}

@@ -224,6 +224,10 @@
     {
       "file": "1798070400000_whatsapp-dispatch.js",
       "sha256": "88eaaae8f3ecb94ae3953d6debb671c3640c29f3ac3a54029002e1918c09dbb3"
+    },
+    {
+      "file": "1798156800000_whatsapp-settings.js",
+      "sha256": "15c466b3ef36b3c6dff75be957ccd925797d2e8be7a89c3ca01fb85826fbe6c0"
     }
   ]
 }

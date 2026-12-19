@@ -17,3 +17,7 @@
 .legal-reader{line-height:1.65;overflow-wrap:anywhere}.legal-reader h3:focus{outline:2px solid var(--legal-accent);outline-offset:5px}.legal-document-text{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;border-top:1px solid var(--legal-line);padding-top:18px;margin-top:18px}.legal-documents li>div{flex:1;min-width:0}.legal-documents li>button{flex-shrink:0}
 
 .legal-acceptance{margin-top:1.5rem;padding-top:1rem;border-top:1px solid currentColor}.legal-acceptance label{display:flex;align-items:flex-start;gap:.75rem;margin:1rem 0}.legal-acceptance input[type="checkbox"]{width:1.25rem;height:1.25rem;flex-shrink:0;accent-color:#693f91}.legal-acceptance button:disabled{opacity:.55;cursor:not-allowed}
+
+.app-page-content > .support-toolbar:has(.legal-launch){box-sizing:border-box;padding:12px 28px 0;align-items:stretch}
+@media(max-width:760px){.app-page-content > .support-toolbar:has(.legal-launch){padding-inline:16px}}
+.support-toolbar > :is(.legal-launch,.support-launch){box-sizing:border-box;min-height:44px;padding:10px 16px;margin:0;line-height:1.4}

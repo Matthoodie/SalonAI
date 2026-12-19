@@ -1,3 +1,4 @@
+import WhatsAppSettings from './components/WhatsApp/WhatsAppSettings.jsx'
 import { useLanguage } from './components/Language/LanguageProvider.jsx'
 import { requestText, requestError } from './components/Language/requestText.js'
 import WorkspaceSelector from './components/Header/WorkspaceSelector'
@@ -378,6 +379,7 @@ function SalonWorkspace({ authContext, onInvitationAccepted }) {
           path="/settings"
           element={
             <div className="settings-page">
+              {canManage && <WhatsAppSettings key={salonId} salonId={salonId} timezone={salonTimezone} language={language} />}
               <AccountSettings
                 authContext={authContext}
                 onAccepted={onInvitationAccepted}

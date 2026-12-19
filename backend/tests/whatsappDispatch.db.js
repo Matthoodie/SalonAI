@@ -1,3 +1,4 @@
+import {up as settingsUp} from '../migrations/1798156800000_whatsapp-settings.js'
 import {up as jobs} from '../migrations/1796860800000_create-whatsapp-processing-jobs.js'
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
@@ -32,7 +33,7 @@ function check(label,fn){
           starts_at timestamptz DEFAULT now()+interval '2 days',updated_at timestamptz DEFAULT now(),status text DEFAULT 'confirmed');
         INSERT INTO appointments(id,salon_id,client_id) VALUES(1,1,1),(2,2,3)`)
       const pgm={sql:q=>db.query(q)}
-      for(const step of [inbox,jobs,permissions,stops,renewal,up,workerUp,planning,dispatchUp])await step(pgm)
+      for(const step of [inbox,jobs,permissions,stops,renewal,up,workerUp,planning,dispatchUp,settingsUp])await step(pgm)
       await db.query(`INSERT INTO whatsapp_inbox_bindings(salon_id,account_id,phone_id,active)
         VALUES(1,'11111111','22222222',true),(2,'33333333','44444444',true)`)
       const decide=(purpose='appointment_updates',decision='granted')=>db.query(`
@@ -218,4 +219,55 @@ check('down and constraints',async({db,pgm})=>{
   await assert.rejects(db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,1,10,15)'),{code:'23514'})
   await db.query('INSERT INTO wa_dispatch_policy VALUES(1,1,true,1,10,5)')
   await assert.rejects(dispatchDown(pgm),/WA_DISPATCH_DOWN_DENIED/)
+})
+
+import {readSettings,saveSettings} from '../src/whatsapp/settings.js'
+const prefs={version:0,confirmation:true,change:false,cancellation:true,reminder:false,reminder_minutes:60}
+check('settings preserve isolation and stay inactive',async({pool,db})=>{
+  const result=await saveSettings(pool,'1','1',prefs)
+  assert.deepEqual(result.preferences,{...prefs,version:1})
+  assert.equal(result.policy_enabled,false)
+  assert.equal(result.planning_enabled,false)
+  assert.equal((await readSettings(db,'2')).preferences.version,0)
+  assert.deepEqual(result.history,[])
+  assert.equal(result.reserved_30d_micros,'0')
+})
+check('concurrent owner saves reject stale version',async({pool})=>{
+  const outcomes=await Promise.allSettled([1,2].map(n=>saveSettings(pool,'1',String(n),prefs)))
+  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(outcomes.find(r=>r.status==='rejected').reason.message,'WA_SETTINGS_STALE')
+})
+check('settings suppress reminder and change, preserve cancellation',async({pool,db,decide})=>{
+  await setup(db,decide)
+  await saveSettings(pool,'1','1',prefs)
+  const kinds=async()=> (await db.query("SELECT kind FROM whatsapp_outbox WHERE state='queued'")).rows.map(r=>r.kind)
+  assert.deepEqual(await kinds(),['confirmation'])
+  await db.query("UPDATE appointments SET starts_at=starts_at+interval '1 hour',updated_at=clock_timestamp() WHERE id=3")
+  assert.deepEqual(await kinds(),[])
+  await db.query("UPDATE appointments SET status='cancelled',updated_at=clock_timestamp() WHERE id=3")
+  assert.deepEqual(await kinds(),['cancellation'])
+})
+check('settings use client purpose language and reminder lead time',async({db,pool,decide})=>{
+  await saveSettings(pool,'1','1',{...prefs,confirmation:false,reminder:true})
+  await setup(db,decide)
+  const rows=(await db.query("SELECT kind,language,scheduled_at=starts_at-interval '60 minutes' AS correct FROM whatsapp_outbox o JOIN appointments a ON a.id=o.appointment_id")).rows
+  assert.deepEqual(rows,[{kind:'reminder',language:'en',correct:true}])
+  await saveSettings(pool,'1','1',{...prefs,version:1,reminder:true,reminder_minutes:20})
+  assert.equal((await db.query("SELECT state FROM whatsapp_outbox")).rows[0].state,'cancelled')
+})
+check('settings expose only summary, no message identifiers',async({db,decide})=>{
+  const key=await ready(db,decide)
+  await db.query(`INSERT INTO wa_dispatch_attempts(outbox_id,salon_id,binding_id,reserve_micros,fingerprint,recipient_key)
+    VALUES($1,1,1,1200,repeat('a',64),wa_recipient_key(1,'385910000000'))`,[key])
+  const s=await readSettings(db,'1')
+  assert.equal(s.used_24h,1)
+  assert.equal(s.reserved_30d_micros,'1200')
+  assert.equal(s.history[0].outcome,'unknown')
+  assert.deepEqual(Object.keys(s.history[0]).sort(),['kind','language','outcome','reserved_at'])
+  assert.deepEqual((await readSettings(db,'2')).history,[])
+})
+check('dispatch rechecks disabled preference on queued row',async({db,pool,decide})=>{
+  const id=await ready(db,decide)
+  await db.query('INSERT INTO wa_notification_preferences(salon_id,confirmation,change,cancellation,reminder,reminder_minutes,version,updated_by) VALUES(1,false,true,true,true,60,1,1)')
+  assert.equal((await testDispatch(pool,scope,id,good)).requests,0)
 })
