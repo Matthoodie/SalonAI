@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {preview} from '../src/whatsapp/bookingLanguage.js'
 import {groupCatalog} from '../src/whatsapp/bookingCatalog.js'
-import {identityPrompt,resolveDetails} from '../src/whatsapp/bookingIdentity.js'
+import {identityFlow} from '../src/whatsapp/bookingIdentity.js'
 
 const [mode,language='hr',...rest]=process.argv.slice(2)
 if(!['--check','--demo'].includes(mode)||!['hr','en'].includes(language)||rest.length){
@@ -17,15 +17,15 @@ if(!['--check','--demo'].includes(mode)||!['hr','en'].includes(language)||rest.l
       const clientId=kind==='new'?null:'5'
       const name=kind==='grooming'?(en?'Dog wash':'Pranje psa'):(en?'Haircut':'Šišanje')
       const pets=[{name:'Luna',id:'8',revision:1}]
-      const prompt=identityPrompt(business,clientId,en)
-      const identity=prompt?{prompt,resolve:text=>resolveDetails({business,clientId,pets},text)}:null
+      const identity=kind==='new'?await identityFlow(null,'1',null,business,lang):
+        kind==='existing'?null:await identityFlow({query:async()=>({rows:pets})},'1',clientId,business,lang)
       const groups=groupCatalog([{id:'1',name,category:'Demo',price_cents:2500,default_duration_minutes:30,qualified:true}])
       const ask=preview({groups,language:lang,employees:[],timezone:'Europe/Zagreb',now:()=>Date.UTC(2027,0,20,10),
-        durable:true,identity,pilot:{code:'123456'},find:async()=>[9,11,14].map(hour=>({
+        durable:true,identity,pilot:{code:'123456',controlled:true},find:async()=>[9,11,14].map(hour=>({
           start:Date.UTC(2027,0,21,hour),employeeId:'1',employee:'Ana'
         }))})
       const steps=[(en?'I would like to book ':'Željela bih dogovoriti termin za ')+name,'1']
-      if(prompt)steps.push(kind==='new'?(en?'NAME Iva Smith':'IME Iva Kovač'):kind==='mixed'?(en?'ME':'JA'):'Luna')
+      if(identity)steps.push(kind==='new'?(en?'Iva Smith':'Iva Kovač'):kind==='mixed'?(en?'ME':'JA'):'Luna')
       steps.push(en?'YES 123456':'DA 123456')
       log('\n'+(en?'SIMULATION':'SIMULACIJA')+' · '+(en?kind:({new:'Novi klijent',existing:'Postojeći klijent',grooming:'Ljubimac',mixed:'Mješoviti salon'})[kind]))
       let result

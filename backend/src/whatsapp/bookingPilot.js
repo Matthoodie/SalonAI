@@ -54,7 +54,7 @@ export async function pilot(db,s,{mode,send,announce,wait=()=>pause(2000)}){
   if(mode==='--staging')s=pilotScope(process.env)
   const {binding,client}=await identity(db,s)
   const previous=await inspectPilot(db,s)
-  requirePilot(previous.turns===0&&previous.qualified_services>0&&(previous.migrations===59||(mode==='--test'&&previous.migrations===60)))
+  requirePilot(previous.turns===0&&previous.qualified_services>0&&(previous.migrations===59||(mode==='--test'&&[60,61].includes(previous.migrations))))
   const {timezone,groups}=await catalog(db,s.salonId)
   const employees=(await db.query(`SELECT e.id::text,e.name,ARRAY(SELECT q.service_id::text FROM employee_services q
     WHERE q.employee_id=e.id AND q.salon_id=e.salon_id) AS services FROM employees e WHERE e.salon_id=$1 AND e.active`,[s.salonId])).rows

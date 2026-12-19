@@ -88,7 +88,10 @@ export function preview({groups,employees,timezone,language,find,now=Date.now,pi
   if(durable&&resume){
     ({pendingPrice,last,turns,misses,items,selected,slots,chosen,filter,issued,details}=structuredClone(resume))
   }
-  const prompt=durable?t('Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE','Confirm test booking? YES '+pilot.code+' / NO'):pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
+  const prompt=pilot?.controlled?
+    t('Potvrđujete termin? Odgovorite na ovu poruku s DA ili upišite DA '+pilot.code+'. Za odustajanje napišite NE.',
+      'Confirm? Reply to this message with YES or enter YES '+pilot.code+'. To cancel enter NO.'):
+    durable?t('Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE','Confirm test booking? YES '+pilot.code+' / NO'):pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
   function reply(message,finish=false){
     done=finish||turns>=limits.replies
     const result={done,message:done&&!finish?handoff:message}

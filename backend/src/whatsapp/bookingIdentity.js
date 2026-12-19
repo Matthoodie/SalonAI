@@ -39,9 +39,12 @@ export function resolveDetails({business,clientId,pets},text){
 
 export async function identityFlow(db,salonId,clientId,business,language){
   const en=language==='en'
-  const prompt=identityPrompt(business,clientId,en)
+  const prompt=!clientId&&business!=='grooming'?
+    (en?'Your first and last name? Your profile is created only after confirmation.':
+      'Vaše ime i prezime? Profil otvaramo tek nakon potvrde.'):identityPrompt(business,clientId,en)
   if(!prompt)return null
   return {prompt,resolve:async text=>{
+    if(!clientId&&!/^(ime|name) /i.test(text.trim()))text='IME '+text.trim()
     const pets=clientId?(await db.query(`SELECT id::text,name,revision FROM client_pets
       WHERE salon_id=$1 AND client_id=$2 AND active ORDER BY id LIMIT 51`,[salonId,clientId])).rows:[]
     if(pets.length>50&&!(business==='mixed'&&/^(ja|me)$/i.test(text.trim())))return null

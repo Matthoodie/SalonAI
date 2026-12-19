@@ -240,6 +240,10 @@
     {
       "file": "1798416000000_whatsapp-conversation-sessions.js",
       "sha256": "bd059624c3c51d7a42cfee1ad91c4a624f874bfdd3d698e62a35709b252a9789"
+    },
+    {
+      "file": "1798502400000_whatsapp-booking-control.js",
+      "sha256": "b749fdc4413db22e55c516fec3e53662e5a5b282f07025a2e60b295b562e35b1"
     }
   ]
 }

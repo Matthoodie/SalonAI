@@ -1,3 +1,4 @@
+import {phoneParts,verifyConfirmation} from './bookingControl.js'
 import {fullName} from './bookingIdentity.js'
 import {createHash} from 'node:crypto'
 import {inspectionOptions} from './inboxInspection.js'
@@ -29,8 +30,10 @@ import {pilotScope,checkTurn} from './pilotScope.js'
 export async function commitBooking(db,context,snapshot,result){
   const {mode,database,salonId}=context
   const live=mode==='--staging'
-  const scope=live?pilotScope(process.env):(mode==='--test'&&context.confirming?context:null)
-  check(['--dev','--test'].includes(mode)||(live&&context.confirming===true&&scope.salonId===salonId&&context.sender===scope.sender))
+  const controlled=live&&context.control?.mode==='--staging'&&context.inTransaction===true
+  if(context.control)await verifyConfirmation(db,context.control,context)
+  const scope=controlled?null:live?pilotScope(process.env):(mode==='--test'&&context.confirming?context:null)
+  check(['--dev','--test'].includes(mode)||controlled||(live&&context.confirming===true&&scope.salonId===salonId&&context.sender===scope.sender))
   inspectionOptions([mode,'--database',database,'--salon',salonId,'--check'],process.env)
   const dev=mode==='--dev'
   if(dev)check(salonId==='1'&&process.env.W33_CONFIRM==='ONE_DEV_BOOKING'&&
@@ -40,7 +43,7 @@ export async function commitBooking(db,context,snapshot,result){
   const sender=dev?'12025550173':context.sender
   check(typeof sender==='string'&&/^[1-9]\d{6,14}$/.test(sender))
   check(snapshot.salonId===salonId)
-  const nested=mode==='--test'&&context.inTransaction===true
+  const nested=controlled||mode==='--test'&&context.inTransaction===true
   if(!nested)await db.query('BEGIN READ WRITE')
   try{
     await db.query("SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='8s'")
@@ -76,16 +79,16 @@ export async function commitBooking(db,context,snapshot,result){
       check(context.business!=='grooming'||details?.type==='pet','CLIENT')
       if(context.clientId===null){
         check(/^120255501[0-9]{2}$/.test(sender)&&details?.type==='person'&&details.name&&fullName(details.name)===details.name,'CLIENT')
-        // Local synthetic TEST only. Serialize creation with ordinary client writes.
-        await db.query('LOCK TABLE clients IN SHARE ROW EXCLUSIVE MODE')
+        await db.query("SELECT pg_advisory_xact_lock(hashtextextended('wa-client/'||$1::text||'/'||$2::text,0))",[salonId,sender])
       }
     }
     const clients=(await db.query(`SELECT id,active,name FROM clients WHERE salon_id=$1
       AND ltrim(btrim(phone_normalized),'+')=$2 FOR UPDATE`,[salonId,sender])).rows
     if(nested&&context.clientId===null){
       check(clients.length===0,'CLIENT')
+      const phone=phoneParts(sender)
       clients.push((await db.query(`INSERT INTO clients(salon_id,name,phone_country_code,phone_number,phone_normalized)
-        VALUES($1,$2,'+1',$3,$4) RETURNING id,active`,[salonId,details.name,sender.slice(1),'+'+sender])).rows[0])
+        VALUES($1,$2,$3,$4,$5) RETURNING id,active`,[salonId,details.name,phone.country,phone.local,'+'+phone.digits])).rows[0])
     }
     if(dev){
       check(clients.length===0,'TEST_PHONE_IN_USE')
@@ -111,6 +114,7 @@ export async function commitBooking(db,context,snapshot,result){
     await db.query(`INSERT INTO wa_booking_receipts(salon_id,request_id,fingerprint,appointment_id)
       VALUES($1,$2,$3,$4)`,[salonId,requestId,hash,booked.data.id])
     if(scope)await checkTurn(db,scope,context)
+    if(context.control)await verifyConfirmation(db,context.control,context)
     if(!nested)await db.query('COMMIT')
     return {state:'confirmed',appointment_id:booked.data.id,booking_actions:1}
   }catch(e){if(!nested)await db.query('ROLLBACK').catch(()=>{});throw e}
