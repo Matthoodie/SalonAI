@@ -66,7 +66,7 @@ export async function catalog(db,salonId){
   return {timezone:salon.timezone,groups:groupCatalog(rows)}
 }
 
-export async function offers(db,salonId,selected,now=Date.now(),preferred=null){
+export async function offers(db,salonId,selected,now=Date.now(),preferred=null,window={}){
   const {timezone,groups}=await catalog(db,salonId)
   const item=groups.flatMap(g=>g.items).find(s=>s.id===selected.id)
   requireSafe(item&&item.name===selected.name&&item.price===selected.price&&item.minutes===selected.minutes)
@@ -79,13 +79,15 @@ export async function offers(db,salonId,selected,now=Date.now(),preferred=null){
   const slots=[]
   for(let day=0;employees.length&&day<7&&new Set(slots.map(s=>s.start)).size<3;day++){
     const date=new Date(startDay+day*86400000).toISOString().slice(0,10)
+    if(window.date!=null&&date!==window.date)continue
     for(const {id:employeeId} of employees){
       if(preferred!==null&&preferred!==employeeId)continue
       const {data}=await getAvailabilityDayContext({employeeId,serviceId:item.id,date,slotIntervalMinutes:30},db)
       requireSafe(data&&String(data.employee.salon_id)===salonId&&String(data.salon.id)===salonId&&data.salon.timezone===timezone)
       for(const time of data.availableSlots){
+        if((window.from!=null&&time<window.from)||(window.to!=null&&time>window.to))continue
         const start=zonedDateTimeToUtc({date,time,timeZone:timezone}).getTime()
-        if(start<=now||fmt.format(start)!==date+' '+time)continue
+        if(start<=now||start<=window.after||start>=window.before||fmt.format(start)!==date+' '+time)continue
         const employee=clean(data.employee.name)
         if(employee&&employee.length<=160)slots.push({start,employee,employeeId})
       }
