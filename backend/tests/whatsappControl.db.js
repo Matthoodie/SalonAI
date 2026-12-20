@@ -4,11 +4,11 @@ import {randomUUID,randomInt} from 'node:crypto'
 import pg from 'pg'
 import {inspectionOptions} from '../src/whatsapp/inboxInspection.js'
 import {controlledStep} from "../src/whatsapp/bookingSessions.js"
-import {beginControl} from "../src/whatsapp/bookingControl.js"
+import {beginControl,retryControl} from "../src/whatsapp/bookingControl.js"
 const connectionString=process.env.DATABASE_URL
 const database=decodeURIComponent(new URL(connectionString).pathname.slice(1))
 inspectionOptions(['--test','--database',database,'--salon','1','--check'],process.env)
-for(const scenario of ['number lock','empty restart','confirm','quote','plain','replay','restart','wrong quote','wrong pin','old','foreign',
+for(const scenario of ['number lock','empty restart','confirm','quote','plain','retry once','stale da','plain concurrent','replay','restart','wrong quote','wrong pin','old','foreign',
   'reject','lost','crash','lost final','stop','expired','disable','wrong challenge','concurrent','change','burst','limit']){
   test('W4.3 DB '+scenario,async()=>{
     const db=new pg.Client({connectionString,options:'-c search_path=public',statement_timeout:8000})
@@ -29,7 +29,7 @@ for(const scenario of ['number lock','empty restart','confirm','quote','plain','
       const binding=(await q('INSERT INTO whatsapp_inbox_bindings(salon_id,account_id,phone_id,active) VALUES($1,$2,$3,true) RETURNING id',[salon,scope.accountId,scope.phoneId])).id
       const add=async(body,sender=scope.sender,age=0,quote=null)=>(await q(`INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
         VALUES($1,$2,$3,$3,'message',$4,(floor(extract(epoch from clock_timestamp()))-$5::int)::text,$6) RETURNING id`,
-        [binding,salon,randomUUID().replaceAll('-','').repeat(2),randomUUID(),age,{type:'text',from:sender,context:{id:quote},text:{body}}])).id
+        [binding,salon,randomUUID().replaceAll('-','').repeat(2),randomUUID(),age,{type:'text',from:sender,...(quote?{context:{id:quote}}:{}),text:{body}}])).id
       const first=await add('W16')
       await q("INSERT INTO whatsapp_test_delivery(salon_id,binding_id,event_id,state,http_status,provider_id,finished_at) VALUES($1,$2,$3,'accepted',200,'wamid.example',now())",[salon,binding,first])
       Object.assign(scope,{mode:'--test',bindingId:binding,clientId:(await q('SELECT id::text FROM clients WHERE salon_id=$1',[salon])).id})
@@ -94,18 +94,44 @@ for(const scenario of ['number lock','empty restart','confirm','quote','plain','
         }else{
           await add('1')
           await second()
+          pin=(await q("SELECT snapshot->>'code' pin FROM wa_sessions WHERE salon_id=$1",[salon])).pin
           assert.ok(pin)
+          const agePrompt=()=>q("UPDATE wa_booking_replies SET accepted_at=clock_timestamp()-interval '3 seconds' WHERE salon_id=$1 AND turn=2",[salon])
+          if(['plain','plain concurrent','change'].includes(scenario))await agePrompt()
+          if(scenario==='stale da')await q("UPDATE wa_booking_replies SET accepted_at=now()-interval '3 minutes' WHERE salon_id=$1",[salon])
+          if(scenario==='retry once'){
+            for(const word of ['DA','da']){
+              await q("UPDATE wa_booking_replies SET accepted_at=NULL WHERE salon_id=$1",[salon])
+              await add(word)
+              await run()
+            }
+            assert.equal(calls,4)
+            await assert.rejects(retryControl(db,scope))
+            await q("UPDATE wa_booking_controls SET expires_at=now() WHERE salon_id=$1",[salon])
+            await assert.rejects(retryControl(db,scope))
+            for(let i=1;i<=4;i++)await q(`INSERT INTO whatsapp_inbox_events(binding_id,salon_id,event_key,content_sha256,kind,provider_id,provider_timestamp,payload)
+              VALUES($1,$2,$3,$3,'status',$4,'1','{"status":"read"}')`,[binding,salon,randomUUID().replaceAll('-','').repeat(2),'wamid.test'+i])
+            await assert.rejects(beginControl(db,scope))
+            const retry=await retryControl(db,scope)
+            assert.notEqual(retry,start)
+            await assert.rejects(retryControl(db,scope))
+            await add(retry+' Gel')
+            await second()
+            await add('1')
+            await run()
+            await agePrompt()
+          }
           if(scenario==='change')await q('UPDATE services SET price_cents=7000 WHERE id=$1',[service])
-          const yes=['quote','wrong quote','plain'].includes(scenario)?'DA':scenario==='wrong pin'?'DA 000000':'DA '+pin
+          const yes=['quote','wrong quote','plain','change','stale da','plain concurrent','retry once'].includes(scenario)?'da':scenario==='wrong pin'?'DA 000000':'DA '+pin
           await add(yes,scope.sender,0,scenario==='quote'?'wamid.test2':scenario==='wrong quote'?'wamid.test1':null)
           if(scenario==='wrong quote')await assert.rejects(run())
-          else if(scenario==='concurrent')await Promise.all([run(),second()])
+          else if(['concurrent','plain concurrent'].includes(scenario))await Promise.all([run(),second()])
           else await second()
           if(scenario==='replay'){await add(yes);assert.equal((await run()).state,'off')}
-          assert.equal(calls,scenario==='wrong quote'?2:3)
+          assert.equal(calls,scenario==='wrong quote'?2:scenario==='retry once'?7:3)
         }
       }
-      const expected=Number(['confirm','quote','replay','restart','lost final','concurrent'].includes(scenario))
+      const expected=Number(['plain','plain concurrent','retry once','confirm','quote','replay','restart','lost final','concurrent'].includes(scenario))
       for(const table of ['appointments','wa_booking_receipts'])
         assert.equal((await q('SELECT count(*)::int n FROM '+table+' WHERE salon_id=$1',[salon])).n,expected)
       assert.equal((await q('SELECT count(*)::int n FROM wa_booking_replies WHERE salon_id=$1',[salon])).n,calls)

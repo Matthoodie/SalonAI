@@ -1,3 +1,4 @@
+import {matchConfirmation} from '../src/whatsapp/bookingControl.js'
 import assert from 'node:assert/strict'
 import {preview} from '../src/whatsapp/bookingLanguage.js'
 import {groupCatalog} from '../src/whatsapp/bookingCatalog.js'
@@ -26,12 +27,17 @@ if(!['--check','--demo'].includes(mode)||!['hr','en'].includes(language)||rest.l
         }))})
       const steps=[(en?'I would like to book ':'Željela bih dogovoriti termin za ')+name,'1']
       if(identity)steps.push(kind==='new'?(en?'Iva Smith':'Iva Kovač'):kind==='mixed'?(en?'ME':'JA'):'Luna')
-      steps.push(en?'YES 123456':'DA 123456')
+      steps.push(en?'YES 123456':'DA')
       log('\n'+(en?'SIMULATION':'SIMULACIJA')+' · '+(en?kind:({new:'Novi klijent',existing:'Postojeći klijent',grooming:'Ljubimac',mixed:'Mješoviti salon'})[kind]))
       let result
       for(const text of steps){
         log('> '+text)
-        result=await ask(text)
+        if(text==='DA'){
+          const code=matchConfirmation({fresh:true,provider_id:'wamid.demo',
+            snapshot:{code:'123456',clientId,conversation:result.snapshot}},{text:{body:text}},clientId)
+          assert.equal(code,'123456')
+          result=await ask('DA '+code)
+        }else result=await ask(text)
         if(result.message)log(result.message)
       }
       assert.equal(result.confirmation?.service.name,name)

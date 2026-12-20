@@ -1,6 +1,6 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import {inspectionOptions} from './inboxInspection.js'
-import {controlRow,verifyEvent} from './bookingControl.js'
+import {controlRow,verifyEvent,confirmationCode} from './bookingControl.js'
 import {requirePilot as guard} from './pilotScope.js'
 import {limits} from './bookingConversation.js'
 import {identityFlow} from './bookingIdentity.js'
@@ -181,8 +181,9 @@ async function reserve(db,s){
       AND expires_at>clock_timestamp()`,[c.run_id])).rows[0]
     guard(active)
     if(p.context?.id)guard(p.context.id===last.provider_id)
-    if(/^da$/i.test(text)&&p.context?.id===last.provider_id&&active.snapshot.conversation.chosen){
-      text='DA '+active.snapshot.code
+    if(/^da$/i.test(text)&&active.snapshot.conversation.chosen){
+      const code=await confirmationCode(db,s,eventId,c.run_id,p)
+      if(code)text='DA '+code
     }
   }
   const r=await nextEvent(db,s,{scope:s,eventId,runId:c.run_id,turn,text,live:s.mode==='--staging'})
@@ -216,7 +217,8 @@ export async function controlledStep(db,s,deliver){
   const finished=terminal||!accepted
   try{
     await db.query('BEGIN')
-    const update=await db.query(`UPDATE wa_booking_replies SET state=$2,provider_id=$3
+    const update=await db.query(`UPDATE wa_booking_replies SET state=$2,provider_id=$3,
+      accepted_at=CASE WHEN $3::text IS NOT NULL THEN clock_timestamp() END
       WHERE event_id=$1 AND state='unknown'`,[eventId,result.state,accepted?result.id:null])
     guard(update.rowCount===1)
     if(finished)await db.query('UPDATE wa_booking_controls SET enabled=false WHERE run_id=$1',[runId])

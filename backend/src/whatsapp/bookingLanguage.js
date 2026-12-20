@@ -89,13 +89,14 @@ export function preview({groups,employees,timezone,language,find,now=Date.now,pi
     ({pendingPrice,last,turns,misses,items,selected,slots,chosen,filter,issued,details}=structuredClone(resume))
   }
   const prompt=pilot?.controlled?
-    t('Potvrđujete termin? Odgovorite na ovu poruku s DA ili upišite DA '+pilot.code+'. Za odustajanje napišite NE.',
+    t('Potvrđujete termin? Napišite DA ili NE.',
       'Confirm? Reply to this message with YES or enter YES '+pilot.code+'. To cancel enter NO.'):
     durable?t('Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE','Confirm test booking? YES '+pilot.code+' / NO'):pilot?'Potvrđujete testnu rezervaciju? DA '+pilot.code+' / NE':t('Potvrda pregleda? DA / NE','Confirm preview? YES / NO')
   function reply(message,finish=false){
     done=finish||turns>=limits.replies
     const result={done,message:done&&!finish?handoff:message}
     if(durable&&!done)result.snapshot=structuredClone({
+      awaitingConfirmation:Boolean(chosen&&(!identity||details)),
       pendingPrice,last,turns,misses,items:items.slice(0,limits.options),selected,slots,chosen,filter,issued,details
     })
     return result
@@ -137,7 +138,8 @@ export function preview({groups,employees,timezone,language,find,now=Date.now,pi
       return reply(displayService(selected,language)+'\n'+label(chosen)+'\n'+who+'\n'+prompt)
     }
     if(chosen&&pilot){
-      if(text.trim().toUpperCase()!==(durable&&language==='en'?'YES ':'DA ')+pilot.code)return miss(prompt)
+      if(text.trim().toUpperCase()!==(durable&&language==='en'?'YES ':'DA ')+pilot.code)return miss(pilot.controlled&&language==='hr' ?
+        'Za sigurnu potvrdu upišite DA '+pilot.code+'. Za odustajanje napišite NE.' : prompt)
       done=true
       return {done:true,confirmation:{issued,service:{...selected,slots:[chosen]},timezone,...(details?{details}:{})}}
     }

@@ -3,14 +3,14 @@ import {fileURLToPath} from 'node:url'
 import {verifyStagingMigrationFiles,compareMigrationHistory} from '../src/hosting/stagingMigrations.js'
 async function main(){
  const a=process.argv.slice(2)
- if(a.length===1&&a[0]==='--help'){console.log('Local WhatsApp booking migration: --test|--dev --check|--apply --database NAME. Requires explicit DATABASE_URL, local database, exact 60/61 migration history. No seeds, down, publication or receipts.');return}
+ if(a.length===1&&a[0]==='--help'){console.log('Local WhatsApp booking migration: --test|--dev --check|--apply --database NAME. Requires explicit DATABASE_URL, local database, exact 61/62 migration history. No seeds, down, publication or receipts.');return}
  if(a.length!==4||!['--test','--dev'].includes(a[0])||!['--check','--apply'].includes(a[1])||a[2]!=='--database')throw Error('LOCAL_MIGRATION_ARGUMENTS_INVALID')
  const u=new URL(process.env.DATABASE_URL||'invalid:'),name=decodeURIComponent(u.pathname.slice(1))
  if(!['postgres:','postgresql:'].includes(u.protocol)||!['localhost','127.0.0.1','[::1]'].includes(u.hostname)||u.search||u.hash||name!==a[3]||process.env.RENDER==='true'||['staging','production'].includes(process.env.APP_ENV))throw Error('LOCAL_DATABASE_REQUIRED')
  if(a[0]==='--dev'?name!=='salonai_dev':!(name==='salonai_regression'||/(^|[_-])test([_-]|$)/i.test(name)))throw Error('LOCAL_DATABASE_NAME_INVALID')
  const dir=fileURLToPath(new URL('../migrations/',import.meta.url)),manifest=JSON.parse(fs.readFileSync(new URL('../src/hosting/stagingMigrationManifest.json',import.meta.url),'utf8'))
  const expected=verifyStagingMigrationFiles(dir,manifest)
- if(expected.length!==61||expected.at(-1)!=='1798502400000_whatsapp-booking-control')throw Error('LOCAL_MIGRATION_MANIFEST_INVALID')
+ if(expected.length!==62||expected.at(-1)!=='1798588800000_whatsapp-control-retry')throw Error('LOCAL_MIGRATION_MANIFEST_INVALID')
  const {default:pg}=await import('pg'),db=new pg.Client({connectionString:u.toString(),connectionTimeoutMillis:5000,statement_timeout:30000})
  await db.connect();let locked=false
  try{
@@ -22,7 +22,7 @@ async function main(){
   }
   const history=async()=> (await db.query('SELECT name FROM public.pgmigrations ORDER BY run_on,id')).rows.map(r=>r.name)
   const before=await history(),pending=compareMigrationHistory(expected,before)
-  if(![60,61].includes(before.length))throw Error('LOCAL_BASELINE_60_REQUIRED')
+  if(![61,62].includes(before.length))throw Error('LOCAL_BASELINE_61_REQUIRED')
   const counts=async()=> (await db.query('SELECT (SELECT count(*)::int FROM public.legal_document_releases) releases,(SELECT count(*)::int FROM public.legal_acceptance_receipts) receipts,(SELECT count(*)::text FROM public.whatsapp_inbox_events) inbox_events,(SELECT count(*)::text FROM public.whatsapp_inbox_bindings) inbox_bindings')).rows[0]
   const previousCounts=await counts()
   if(a[1]==='--check'){console.log(JSON.stringify({ok:true,database_name:name,applied_before:before.length,pending,...previousCounts,writes_performed:false},null,2));return}

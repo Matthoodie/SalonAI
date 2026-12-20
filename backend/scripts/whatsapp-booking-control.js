@@ -2,7 +2,7 @@ import pg from 'pg'
 import {setTimeout as wait} from 'node:timers/promises'
 import {inspectionOptions} from '../src/whatsapp/inboxInspection.js'
 import {identity,requirePilot as guard} from '../src/whatsapp/pilotScope.js'
-import {beginControl,stagingScope,controlRow} from '../src/whatsapp/bookingControl.js'
+import {beginControl,retryControl,stagingScope,controlRow} from '../src/whatsapp/bookingControl.js'
 import {controlledStep} from '../src/whatsapp/bookingSessions.js'
 import {sendPilot} from '../src/whatsapp/bookingPilot.js'
 
@@ -12,7 +12,7 @@ try{
   guard(args.length===6)
   const action=args[5]
   const {database,salonId}=inspectionOptions([...args.slice(0,5),'--check'],process.env)
-  guard(action==='--check'||(args[0]==='--staging'&&salonId==='1'&&['--start','--resume','--stop'].includes(action)))
+  guard(action==='--check'||(args[0]==='--staging'&&salonId==='1'&&['--start','--retry-once','--resume','--stop'].includes(action)))
   db=new pg.Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000,
     statement_timeout:10000,lock_timeout:3000,options:'-c search_path=public,pg_temp'})
   await db.connect()
@@ -49,7 +49,10 @@ try{
     const s=stagingScope()
     const {binding,client}=await identity(db,s)
     Object.assign(s,{bindingId:binding,clientId:client})
-    if(action==='--start')console.log(JSON.stringify({start:await beginControl(db,s),minutes:10}))
+    if(action==='--start'||action==='--retry-once'){
+      const start=action==='--start'?await beginControl(db,s):await retryControl(db,s)
+      console.log(JSON.stringify({start,minutes:10,send_text:start+' Šišanje'}))
+    }
     else{
       const c=await controlRow(db,s)
       guard(c)

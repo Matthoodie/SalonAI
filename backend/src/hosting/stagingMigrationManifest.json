@@ -244,6 +244,10 @@
     {
       "file": "1798502400000_whatsapp-booking-control.js",
       "sha256": "b749fdc4413db22e55c516fec3e53662e5a5b282f07025a2e60b295b562e35b1"
+    },
+    {
+      "file": "1798588800000_whatsapp-control-retry.js",
+      "sha256": "74d467ece869641065456375e9a1def7747432d9b45ed14135bd3e44b8cf7b2e"
     }
   ]
 }

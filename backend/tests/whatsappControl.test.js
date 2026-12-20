@@ -17,3 +17,21 @@ test('W4.3 plain name in dedicated name step',async()=>{
   assert.deepEqual(await flow.resolve('Iva Kovač'),{type:'person',name:'Iva Kovač'})
   assert.equal(await flow.resolve('NE hvala'),null)
 })
+
+import {matchConfirmation} from '../src/whatsapp/bookingControl.js'
+const offer={provider_id:'wamid.current',fresh:true,snapshot:{code:'654321',clientId:'9',
+  conversation:{chosen:{start:123},awaitingConfirmation:true}}}
+for(const [body,expected] of [['DA',true],['  da ',true],['Da',true],['NE',false],['da sutra',false],['DA 000000',false]]){
+  test('W4.3 exact confirmation '+body,()=>{
+    assert.equal(matchConfirmation(offer,{text:{body}},'9'),expected?'654321':null)
+  })
+}
+test('W4.3 confirmation requires matching client, question and timing',()=>{
+  const p={text:{body:'DA'}}
+  assert.equal(matchConfirmation(offer,p,'1'),null)
+  assert.equal(matchConfirmation({...offer,fresh:false},p,'9'),null)
+  assert.equal(matchConfirmation(offer,{...p,context:{id:'wamid.old'}},'9'),null)
+  const pending=structuredClone(offer)
+  pending.snapshot.conversation.awaitingConfirmation=false
+  assert.equal(matchConfirmation(pending,p,'9'),null)
+})
